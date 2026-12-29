@@ -1,0 +1,232 @@
+import { preferred } from "./recording.js";
+import { useEffect, useState, useRef } from "react";
+import { ChevronRight, ImagePlus, Type, Check } from "lucide-react";
+import { preference } from "./storage.js";
+
+async function fontFace(file) {
+  const face = new FontFace("VonaCustom", await file.arrayBuffer());
+  return face.load();
+}
+async function wallpaper(file) {
+  if (!/^image\/(png|jpeg|webp)$/.test(file.type)) throw Error();
+  const bitmap = await createImageBitmap(file);
+  const scale = Math.min(1, 2400 / Math.max(bitmap.width, bitmap.height));
+  const c = document.createElement("canvas");
+  c.width = Math.max(1, Math.round(bitmap.width * scale));
+  c.height = Math.max(1, Math.round(bitmap.height * scale));
+  c.getContext("2d").drawImage(bitmap, 0, 0, c.width, c.height);
+  bitmap.close();
+  return new Promise((ok, fail) =>
+    c.toBlob((blob) => (blob ? ok(blob) : fail()), "image/webp", 0.92),
+  );
+}
+function tint(src) {
+  const image = new Image();
+  image.crossOrigin = "anonymous";
+  image.src = src;
+  return image.decode().then(() => {
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = 10;
+    const ctx = canvas.getContext("2d");
+    ctx.drawImage(image, 0, 0, 10, 10);
+    const pixels = ctx.getImageData(0, 0, 10, 10).data;
+    let rgb = [0, 0, 0],
+      sum = 0;
+    for (let i = 0; i < pixels.length; i += 4) {
+      const p = pixels.slice(i, i + 3);
+      const w = 1 + Math.max(...p) - Math.min(...p);
+      rgb = rgb.map((v, j) => v + p[j] * w);
+      sum += w;
+    }
+    const hi = Math.max(...rgb) || 1;
+    return (
+      "rgb(" + rgb.map((x) => Math.round(135 + (120 * x) / hi)).join(",") + ")"
+    );
+  });
+}
+export function useTheme(track) {
+  const [mode, setMode] = useState(localStorage.background || "dark");
+  const [picture, setPicture] = useState(null),
+    [font, setFont] = useState(null),
+    [error, setError] = useState("");
+  const installed = useRef(null);
+  const cover = mode === "cover" ? track?.cover : null;
+  function change(next) {
+    localStorage.background = next;
+    setMode(next);
+    setError("");
+  }
+  function install(file, face) {
+    if (installed.current) document.fonts.delete(installed.current);
+    installed.current = face;
+    if (face) document.fonts.add(face);
+    document.documentElement.style.setProperty(
+      "--font",
+      face
+        ? 'VonaCustom,Inter,"Segoe UI",sans-serif'
+        : 'Inter,"Segoe UI",sans-serif',
+    );
+    setFont(file?.name);
+  }
+  useEffect(() => {
+    preference("wallpaper")
+      .then((blob) => {
+        if (blob) setPicture(URL.createObjectURL(blob));
+      })
+      .catch(() => setError("Не удалось открыть фон"));
+    preference("customFont")
+      .then(async (file) => {
+        if (file) install(file, await fontFace(file));
+      })
+      .catch(() => setError("Не удалось открыть шрифт"));
+  }, []);
+  useEffect(
+    () => () => {
+      if (picture) URL.revokeObjectURL(picture);
+    },
+    [picture],
+  );
+  useEffect(() => {
+    let alive = true;
+    const root = document.documentElement;
+    root.style.removeProperty("--accent");
+    if (cover)
+      tint(cover)
+        .then((color) => {
+          if (alive) root.style.setProperty("--accent", color);
+        })
+        .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [cover]);
+  async function upload(kind, file) {
+    setError("");
+    try {
+      if (file?.size > 25 * 1024 * 1024) {
+        setError("Выбери файл до 25 МБ");
+        return;
+      }
+      if (kind === "font") {
+        const face = file ? await fontFace(file) : null;
+        await preference("customFont", file);
+        install(file, face);
+      } else {
+        const blob = await wallpaper(file);
+        await preference("wallpaper", blob);
+        setPicture(URL.createObjectURL(blob));
+        change("picture");
+      }
+    } catch {
+      setError("Не удалось применить файл. Проверь его формат.");
+    }
+  }
+  const url = cover || (mode === "picture" ? picture : null);
+  const backdrop = url ? (
+    <div
+      key={url}
+      aria-hidden="true"
+      className={"wallpaper " + mode}
+      style={{ backgroundImage: "url(" + JSON.stringify(url) + ")" }}
+    />
+  ) : null;
+  return { backdrop, mode, change, font, picture, upload, error };
+}
+export function Appearance({ theme, rpc }) {
+  const [source, select] = useState(preferred);
+  const pic = useRef(),
+    type = useRef();
+  const { mode, change, font, picture, upload, error } = theme;
+  const pick = (kind) => (e) => {
+    const file = e.target.files[0];
+    e.target.value = "";
+    if (file) upload(kind, file);
+  };
+  return (
+    <div className="appearance">
+      <h2>Настройки</h2>
+      <h3>Фон приложения</h3>
+      <div className="swatches">
+        {["dark", "cover", "picture"].map((id, i) => (
+          <button
+            key={id}
+            aria-pressed={mode === id}
+            onClick={() =>
+              id === "picture" && !picture ? pic.current.click() : change(id)
+            }
+          >
+            <span
+              className={"swatch " + id}
+              style={
+                id === "picture" && picture
+                  ? { backgroundImage: "url(" + picture + ")" }
+                  : {}
+              }
+            >
+              {id === "picture" && !picture ? <ImagePlus /> : null}
+              {mode === id && <Check />}
+            </span>
+            {["Тёмный", "По обложке", "Свой фон"][i]}
+          </button>
+        ))}
+      </div>
+      {mode === "picture" && (
+        <button className="replacePic" onClick={() => pic.current.click()}>
+          Сменить изображение
+        </button>
+      )}
+      {mode === "cover" && (
+        <small>Фон и цвет логотипа меняются вместе с треком.</small>
+      )}
+      <input
+        ref={pic}
+        hidden
+        type="file"
+        accept="image/png,image/jpeg,image/webp"
+        onChange={pick("picture")}
+      />
+      <h3>Шрифт</h3>
+      <div className="fontRow">
+        <button onClick={() => type.current.click()}>
+          <Type />
+          <span>{font || "Inter"}</span>
+          <b>Выбрать файл</b>
+        </button>
+        {font && (
+          <button onClick={() => upload("font", null)}>Вернуть Inter</button>
+        )}
+      </div>
+      <input
+        ref={type}
+        hidden
+        type="file"
+        accept=".ttf,.otf,.woff,.woff2"
+        onChange={pick("font")}
+      />
+      <h3>Аудио для треков Яндекс Музыки</h3>
+      <div className="audioChoice">
+        {["SoundCloud", "YouTube Music"].map((name) => (
+          <button
+            key={name}
+            aria-pressed={source === name}
+            onClick={() => {
+              localStorage.audioPreference = name;
+              select(name);
+            }}
+          >
+            {name}
+          </button>
+        ))}
+      </div>
+      <small>
+        Применится при следующем запуске трека. Выбранные вручную версии
+        сохранятся.
+      </small>
+      {error && <p role="alert">{error}</p>}
+      <button className="discordRow" onClick={rpc}>
+        Discord Rich Presence
+        <ChevronRight />
+      </button>
+    </div>
+  );
+}
