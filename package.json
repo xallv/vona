@@ -3,16 +3,13 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "release": "node packaging/release.mjs",
     "build": "node assets.mjs",
-    "start": "Vona.exe",
-    "test": "node test.js",
-    "check": "node check.js"
+    "release": "node rust-preview/release.mjs",
+    "release:rust": "node rust-preview/release.mjs"
   },
   "type": "module",
   "dependencies": {
     "@fontsource-variable/inter": "^6.0.1",
-    "@xhayper/discord-rpc": "^1.5.1",
     "lucide": "^1.96.0",
     "lucide-react": "^1.96.0",
     "react": "^19.3.1",
@@ -21,8 +18,6 @@
   },
   "devDependencies": {
     "esbuild": "^0.28.2",
-    "playwright-core": "^1.66.1",
-    "prettier": "^3.10.3",
     "sharp": "^0.35.6"
   }
 }

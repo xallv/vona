@@ -2,38 +2,31 @@ Unicode true
 !include "MUI2.nsh"
 !include "x64.nsh"
 !include "WinVer.nsh"
-!define APPKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\Vona"
+!define APPKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\Vona Rust Preview"
 !define WVKEY "Software\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}"
-Name "Vona"
+Name "Vona Rust Preview"
 OutFile "${OUTPUT}"
 RequestExecutionLevel user
-InstallDir "$LOCALAPPDATA\Programs\Vona"
+InstallDir "$LOCALAPPDATA\Programs\Vona Rust Preview"
 SetCompressor /SOLID zlib
 VIProductVersion "${VERSION}.0"
-VIAddVersionKey "ProductName" "Vona"
-VIAddVersionKey "FileDescription" "Vona Setup"
+VIAddVersionKey "ProductName" "Vona Rust Preview"
+VIAddVersionKey "FileDescription" "Vona Rust Preview Setup"
 VIAddVersionKey "FileVersion" "${VERSION}"
-VIAddVersionKey "LegalCopyright" "Vona contributors"
+VIAddVersionKey "LegalCopyright" "Vona Rust Preview contributors"
 !define MUI_ICON "..\dist\Vona.ico"
 !define MUI_UNICON "..\dist\Vona.ico"
 !define MUI_ABORTWARNING
 !insertmacro MUI_PAGE_WELCOME
 !insertmacro MUI_PAGE_COMPONENTS
 !insertmacro MUI_PAGE_INSTFILES
-!define MUI_FINISHPAGE_RUN "$INSTDIR\Vona.exe"
+!define MUI_FINISHPAGE_RUN "$INSTDIR\Vona-Rust-Preview.exe"
 !insertmacro MUI_PAGE_FINISH
 !insertmacro MUI_UNPAGE_CONFIRM
 !insertmacro MUI_UNPAGE_INSTFILES
 !insertmacro MUI_LANGUAGE "Russian"
 
-!macro CheckClosed
-  System::Call 'kernel32::OpenMutexW(i 0x100000, i 0, w "Local\Vona.Desktop.2") p.r0'
-  ${If} $0 P<> 0
-    System::Call 'kernel32::CloseHandle(p r0)'
-    MessageBox MB_ICONSTOP "Сначала закрой Vona и повтори попытку." /SD IDOK
-    Abort
-  ${EndIf}
-!macroend
+
 
 Function .onInit
   ${IfNot} ${RunningX64}
@@ -41,12 +34,10 @@ Function .onInit
     MessageBox MB_ICONSTOP "Нужна Windows 10 или новее, 64-разрядная версия." /SD IDOK
     Abort
   ${EndIf}
-  !insertmacro CheckClosed
+
 FunctionEnd
 
-Function un.onInit
-  !insertmacro CheckClosed
-FunctionEnd
+
 
 Function WebView
   ReadRegStr $0 HKLM "${WVKEY}" "pv"
@@ -56,7 +47,7 @@ Function WebView
   ${EndIf}
 FunctionEnd
 
-Section "Vona ${VERSION}" Main
+Section "Vona Rust Preview ${VERSION}" Main
   SectionIn RO
   Call WebView
   ${If} $0 == ""
@@ -74,13 +65,14 @@ Section "Vona ${VERSION}" Main
     ${EndIf}
   ${EndIf}
   SetOutPath "$INSTDIR"
-  !include "${WORK}\install.nsh"
+  File "..\release\Vona-Rust-Preview.exe"
+  File "${WORK}\Notices.txt"
   SetOutPath "$INSTDIR"
   WriteUninstaller "$INSTDIR\Uninstall.exe"
-  CreateShortcut "$SMPROGRAMS\Vona.lnk" "$INSTDIR\Vona.exe"
-  WriteRegStr HKCU "${APPKEY}" "DisplayName" "Vona"
+  CreateShortcut "$SMPROGRAMS\Vona Rust Preview.lnk" "$INSTDIR\Vona-Rust-Preview.exe"
+  WriteRegStr HKCU "${APPKEY}" "DisplayName" "Vona Rust Preview"
   WriteRegStr HKCU "${APPKEY}" "DisplayVersion" "${VERSION}"
-  WriteRegStr HKCU "${APPKEY}" "DisplayIcon" "$INSTDIR\Vona.exe"
+  WriteRegStr HKCU "${APPKEY}" "DisplayIcon" "$INSTDIR\Vona-Rust-Preview.exe"
   WriteRegStr HKCU "${APPKEY}" "InstallLocation" "$INSTDIR"
   WriteRegStr HKCU "${APPKEY}" "UninstallString" '"$INSTDIR\Uninstall.exe"'
   WriteRegDWORD HKCU "${APPKEY}" "NoModify" 1
@@ -88,18 +80,19 @@ Section "Vona ${VERSION}" Main
 SectionEnd
 
 Section /o "Ярлык на рабочем столе" Desktop
-  CreateShortcut "$DESKTOP\Vona.lnk" "$INSTDIR\Vona.exe"
+  CreateShortcut "$DESKTOP\Vona Rust Preview.lnk" "$INSTDIR\Vona-Rust-Preview.exe"
   WriteRegDWORD HKCU "${APPKEY}" "DesktopShortcut" 1
 SectionEnd
 
 Section "Uninstall"
   ReadRegDWORD $0 HKCU "${APPKEY}" "DesktopShortcut"
   ${If} $0 == 1
-    Delete "$DESKTOP\Vona.lnk"
+    Delete "$DESKTOP\Vona Rust Preview.lnk"
   ${EndIf}
-  Delete "$SMPROGRAMS\Vona.lnk"
+  Delete "$SMPROGRAMS\Vona Rust Preview.lnk"
   DeleteRegKey HKCU "${APPKEY}"
-  !include "${WORK}\remove.nsh"
+  Delete "$INSTDIR\Vona-Rust-Preview.exe"
+  Delete "$INSTDIR\Notices.txt"
   Delete "$INSTDIR\Uninstall.exe"
   RMDir "$INSTDIR"
 SectionEnd

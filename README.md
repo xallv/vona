@@ -2,37 +2,41 @@
 
 вайбкод плеер для soundcloud и яндекс музыки
 
-## Сборка
+## Сборка Vona Rust Preview
 
-Для сборки нужны Windows 10 или 11 x64, Node.js 24 x64 с npm, Windows PowerShell 5.1, .NET Framework 4.8 и системный tar.exe. Для первого запуска сборки нужен интернет.
+Для сборки под Windows 10 или 11 x64 установи
 
-В корне проекта выполни в PowerShell
+- [Node.js 24 x64](https://nodejs.org/) с npm
+- [Rust](https://rustup.rs/) со стабильным набором инструментов `x86_64-pc-windows-msvc`
+- [Visual Studio Build Tools](https://visualstudio.microsoft.com/visual-cpp-build-tools/) с компонентами «Разработка классических приложений на C++», MSVC x64 и Windows 10 или 11 SDK
 
-```powershell
-npm.cmd ci
-npm.cmd run release
-```
+Для первой сборки нужен интернет. Закрой Vona Rust Preview и открой PowerShell в корне проекта.
 
-Команда запускает модульные тесты, собирает интерфейс и нативное окно, затем создаёт `release\Vona-<версия>-Setup-x64.exe` и файл контрольной суммы SHA-256. Номер версии берётся из `package.json`. WebView2 SDK, NSIS и файлы для установки загружаются автоматически. В комплект входит Node.js. Если WebView2 Runtime отсутствует, при установке потребуется интернет.
-
-Для локальной сборки без установщика закрой запущенную Vona и выполни
+### Установщик и переносимая версия
 
 ```powershell
 npm.cmd ci
-.\build.ps1
-.\Vona.exe
+npm.cmd run release:rust
 ```
 
-Для запуска локальной сборки нужен Microsoft Edge WebView2 Runtime. Оставь `Vona.exe` в корне проекта рядом с остальными файлами.
+Сценарий собирает интерфейс, запускает тесты Rust и создаёт установщик с помощью NSIS. NSIS и загрузчик WebView2 скачиваются автоматически. Версия берётся из `rust-preview/Cargo.toml`.
 
-Для проверки собранного проекта выполни
+В папке `release` появятся три файла
+
+- `Vona-Rust-<версия>-Setup-x64.exe` — установщик для текущего пользователя
+- `Vona-Rust-Preview.exe` — переносимый плеер
+- `Vona-Rust-<версия>-SHA256SUMS.txt` — контрольные суммы SHA-256 обоих EXE
+
+### Быстрая сборка без установщика
 
 ```powershell
-npm.cmd test
-npm.cmd run check
+npm.cmd ci
+npm.cmd run build
+.\rust-preview\build.ps1
+.\release\Vona-Rust-Preview.exe
 ```
 
-Вторая команда использует Microsoft Edge с отдельным временным профилем, порт 38765 и доступ к музыкальным сервисам.
+Для запуска нужен [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/). Если его нет, установщик скачает его через интернет. Node.js и Rust нужны только для сборки.
 
 ## Credits
 

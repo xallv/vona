@@ -1,0 +1,451 @@
+/* Navigation and controls share a material. Lists and lyrics keep their contrast. */
+.glassSwitch,
+.layoutSettings {
+  width: 100%;
+  justify-content: flex-start;
+  gap: 12px;
+  padding: 12px 10px;
+}
+.glassSwitch {
+  margin-top: 16px;
+}
+.glassSwitch > svg,
+.layoutSettings svg {
+  color: var(--sub);
+}
+.glassSwitch i {
+  margin-left: auto;
+  width: 40px;
+  height: 24px;
+  padding: 3px;
+  border-radius: 20px;
+  background: #ffffff27;
+  transition: background 0.22s;
+}
+.glassSwitch i::before {
+  content: "";
+  display: block;
+  width: 18px;
+  height: 18px;
+  background: white;
+  border-radius: 50%;
+  box-shadow: 0 2px 6px #0005;
+  transition: transform 0.28s var(--ease);
+}
+.glassSwitch[aria-checked="true"] i {
+  background: var(--accent);
+}
+.glassSwitch[aria-checked="true"] i::before {
+  transform: translateX(16px);
+  background: #121611;
+}
+.glassSwitch[aria-checked="true"] > svg {
+  color: var(--accent);
+}
+.appearance h3 {
+  margin-top: 16px;
+}
+.appearance .discordRow {
+  margin-top: 16px;
+}
+.discordRow::after {
+  content: attr(data-state);
+  margin-left: auto;
+  font-size: 13px;
+}
+.discordRow[data-state="Вкл"]::after {
+  color: var(--accent);
+}
+.discordRow svg {
+  order: 1;
+}
+.editBar button[hidden] {
+  display: none;
+}
+.editBar {
+  white-space: nowrap;
+}
+.focus.centeredDeck {
+  padding: 52px 0 12px;
+}
+.centeredDeck .focusDeck {
+  width: min(74vw, clamp(356px, 51vh, 470px));
+  flex-direction: column;
+  gap: clamp(14px, 2.3vh, 24px);
+}
+.centeredDeck .bigArt {
+  width: min(74%, max(142px, calc(100dvh - 362px)));
+  flex: none;
+}
+.centeredDeck .deckInfo {
+  width: 100%;
+}
+.centeredDeck .controls > .icon {
+  width: 36px;
+}
+@media (max-height: 610px) {
+  .centeredDeck .transport {
+    gap: 6px;
+    margin-top: 8px;
+  }
+  .centeredDeck .sound {
+    margin-top: 8px;
+  }
+  .centeredDeck .headline h2 {
+    font-size: 20px;
+  }
+}
+dialog:has(.appearance) {
+  max-height: 92dvh;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.focus .arrangeBtn {
+  position: absolute;
+  left: 62px;
+  top: 9px;
+  z-index: 3;
+  background: var(--shadow);
+  border-radius: 50%;
+  color: var(--ink);
+}
+.native .focus .arrangeBtn,
+.native .arrangeBtn {
+  app-region: no-drag;
+}
+@media (min-width: 981px) and (max-width: 1120px) {
+  .native header .search {
+    max-width: 30vw;
+    left: 46%;
+  }
+}
+.liquid .app:not(:has(.wallpaper)) {
+  background:
+    radial-gradient(ellipse at 9% 0%, #39443980, transparent 56%),
+    radial-gradient(ellipse at 86% 108%, #30435870, transparent 58%), #0c0e10;
+}
+.liquid .welcome {
+  background: transparent;
+}
+.liquid
+  .app
+  :is(
+    nav,
+    footer,
+    header .search,
+    header .add,
+    .arrangeBtn,
+    .focus .controls,
+    .lyricToggle,
+    .collapse,
+    .desc .actions,
+    .preferences:only-child,
+    .welcome header .icon
+  ) {
+  --glass-base: rgba(38, 42, 45, 0.49);
+  background:
+    radial-gradient(
+      ellipse 165px 95px at var(--shine, 16% -26%),
+      #ffffff1d,
+      transparent 95%
+    ),
+    linear-gradient(
+      138deg,
+      #ffffff12,
+      transparent 35%,
+      #ffffff04 78%,
+      #ffffff0d
+    ),
+    var(--glass-base);
+  border: 0;
+  box-shadow:
+    inset 0 1px 0 #ffffff46,
+    inset 1px 0 0 #ffffff19,
+    inset -1px 0 0 #ffffff1a,
+    inset 0 -1px 0 #ffffff24,
+    inset 0 0 5px #ffffff0a,
+    0 6px 18px #0002;
+  backdrop-filter: blur(19px) saturate(160%) brightness(0.93);
+  color: var(--ink);
+}
+.liquid .app :is(nav, footer) {
+  --glass-base: #12161991;
+  border-radius: 21px;
+}
+.liquid .app :is(.add, .search, .arrangeBtn, .focus .controls, .desc .actions) {
+  border-radius: 28px;
+}
+.liquid .app .desc .actions {
+  padding: 4px;
+  width: fit-content;
+  max-width: 100%;
+  gap: 3px;
+}
+.liquid .desc .actions button,
+.liquid nav > button {
+  border-radius: 18px;
+}
+.liquid .desc .actions .icon {
+  background: transparent;
+}
+.liquid .desc .actions .icon:hover,
+.liquid nav > button.on {
+  background: #ffffff19;
+}
+.liquid .app footer {
+  margin: 9px;
+  height: calc(var(--foot) - 6px);
+}
+.liquid .focus .controls {
+  padding: 6px 14px;
+  --glass-base: #13181a4d;
+}
+.liquid .focus .controls button:hover {
+  background: #ffffff24;
+}
+.liquid .focus .controls .icon {
+  border-radius: 50%;
+}
+.liquid .app header .search {
+  color: #ebedef;
+}
+.liquid .app header .search input::placeholder {
+  color: #d5d9debc;
+}
+.liquid .app header .add:hover,
+.liquid .app .arrangeBtn:hover {
+  --glass-base: #ffffff20;
+}
+@media (prefers-reduced-transparency: reduce),
+  (prefers-contrast: more),
+  (forced-colors: active) {
+  .liquid
+    .app
+    :is(
+      nav,
+      footer,
+      header .search,
+      header .add,
+      .arrangeBtn,
+      .focus .controls,
+      .lyricToggle,
+      .collapse,
+      .desc .actions,
+      .welcome header .icon
+    ) {
+    backdrop-filter: none;
+    background: var(--pane);
+    outline: 1px solid var(--sub);
+  }
+}
+.dockTop .app > footer {
+  order: -1;
+}
+.dockTop .app > header {
+  order: -2;
+}
+.dockTop .app.listening .layout {
+  padding-bottom: var(--gap);
+}
+.focus.lyricsLeft .words {
+  order: -1;
+}
+.focus.artLast .bigArt {
+  order: 1;
+}
+@media (max-width: 660px) {
+  .focus.lyricsLeft.withLyrics {
+    flex-direction: column;
+  }
+}
+.freeLayout .app {
+  position: relative;
+}
+.freeLayout .focusDeck {
+  display: contents;
+  animation: none;
+}
+.freeLayout .layout {
+  display: contents;
+}
+.freeLayout .app .detached {
+  position: absolute !important;
+  left: var(--px);
+  top: var(--py);
+  margin: 0 !important;
+  width: var(--pw) !important;
+  height: var(--ph) !important;
+  min-width: 0;
+  min-height: 0;
+  animation: none;
+  z-index: var(--pz);
+}
+.freeLayout .app .layout .detached,
+.freeLayout .app > footer.detached {
+  z-index: min(4, var(--pz));
+}
+.freeLayout .app .deckInfo.detached {
+  height: auto !important;
+  max-height: calc(100vh - 60px);
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.freeLayout .app .words.detached {
+  padding-top: 5vh;
+  padding-bottom: 24vh;
+}
+.freeLayout .app .focus :is(.collapse, .lyricToggle, .arrangeBtn) {
+  z-index: 8;
+}
+.freeLayout .app .detached:is(nav, article, aside) {
+  box-shadow: 0 8px 26px #0003;
+}
+.freeLayout .app footer.detached {
+  background-color: #141619;
+  border-radius: 18px;
+  overflow: clip;
+}
+.freeLayout.liquid .app footer.detached {
+  background-color: #14161999;
+}
+.freeLayout .app nav.detached {
+  overflow: auto;
+}
+.freeLayout .app article.detached {
+  overflow: auto;
+}
+.freeLayout .app article.detached .scroll {
+  min-height: 86px;
+}
+.freeLayout .focus .bigArt {
+  display: block;
+}
+.arranging :is(.app, .app *, .windowControls) {
+  -webkit-app-region: no-drag !important;
+  user-select: none;
+  pointer-events: none;
+}
+.arranging .app :is(.search, .lyricToggle, .arrangeBtn) {
+  visibility: hidden;
+}
+#layoutEditor:not([hidden]) {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  background: #03060938;
+  touch-action: none;
+  user-select: none;
+  app-region: no-drag;
+}
+.editBar {
+  position: absolute;
+  z-index: 9999;
+  top: 8px;
+  left: 50%;
+  translate: -50% 0;
+  padding: 4px;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  background: #1a1b1ef5;
+  border-radius: 27px;
+  border: 1px solid #ffffff27;
+  box-shadow: 0 8px 28px #0005;
+}
+.editBar button {
+  font-size: 13px;
+  border-radius: 22px;
+  padding: 9px 13px;
+  color: var(--sub);
+}
+.editBar button[aria-pressed="true"] {
+  background: #ffffff1a;
+  color: white;
+}
+.editBar button.finishLayout {
+  background: var(--accent);
+  color: var(--dark);
+}
+.editBar .resetLayout {
+  padding: 8px;
+}
+.moveBox {
+  position: absolute;
+  border-radius: 16px;
+  box-shadow: inset 0 0 0 1px #ffffff72;
+  border: 1px dashed #ffffff47;
+  background: #15191f3d;
+  cursor: grab;
+  padding: 0;
+  touch-action: none;
+  transition:
+    box-shadow 0.16s,
+    background 0.16s;
+}
+.moveBox span {
+  color: #f4f4f4;
+  font-size: 13px;
+  letter-spacing: -0.02em;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border: 1px solid #ffffff26;
+  background: #16191df5;
+  box-shadow: 0 4px 16px #0006;
+  padding: 8px 14px 8px 8px;
+  border-radius: 20px;
+}
+.moveBox span svg {
+  color: var(--accent);
+}
+.moveBox:active,
+.moveBox:hover {
+  transform: none;
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+.moveBox.moving {
+  z-index: 9998 !important;
+  cursor: grabbing;
+}
+.moveBox.moving span,
+.moveBox.destination span,
+.editBar .destination {
+  background: var(--accent);
+  color: var(--dark);
+}
+.moveBox.moving span svg,
+.moveBox.destination span svg {
+  color: inherit;
+}
+.moveBox.destination {
+  background: color-mix(in srgb, var(--accent) 15%, transparent);
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+.resizeGrip {
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
+  width: 28px;
+  height: 28px;
+  cursor: nwse-resize;
+}
+.resizeGrip::after {
+  content: "";
+  position: absolute;
+  inset: 6px;
+  border-bottom: 3px solid var(--accent);
+  border-right: 3px solid var(--accent);
+  border-radius: 0 0 8px;
+}
+@media (max-width: 800px) {
+  .editBar button {
+    padding-inline: 9px;
+  }
+  .moveBox span {
+    font-size: 11px;
+    padding: 6px;
+  }
+  .moveBox span svg {
+    display: none;
+  }
+}
