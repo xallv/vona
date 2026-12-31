@@ -1,8 +1,71 @@
 import { preferred } from "./recording.js";
 import { events, historyRows } from "./player.js";
 import { useEffect, useState, useRef } from "react";
-import { ChevronRight, ImagePlus, Type, Check } from "lucide-react";
+import { ChevronRight, ImagePlus, Type, Check, Droplet, RotateCcw } from "lucide-react";
 import { preference } from "./storage.js";
+
+// Same five controls and initial values as RustyFiles' rf-settings HG_DEFAULT.
+const controls = [
+  ["frost", "Размытие", 52],
+  ["tint", "Затемнение", 50],
+  ["refraction", "Преломление", 67],
+  ["saturation", "Насыщенность", 62],
+  ["surface", "Плотность панелей", 50],
+];
+const defaults = Object.fromEntries(controls.map(([key, , value]) => [key, value]));
+function readGlass() {
+  const result = { ...defaults, mode: localStorage.vonaGlass === "on" ? "all" : "off" };
+  try {
+    const saved = JSON.parse(localStorage.vonaGlassSettings);
+    if (["off", "dock", "all"].includes(saved.mode)) result.mode = saved.mode;
+    for (const [key] of controls) {
+      if (Number.isInteger(saved[key])) result[key] = Math.max(0, Math.min(100, saved[key]));
+    }
+  } catch {}
+  return result;
+}
+function applyGlass(g) {
+  const root = document.documentElement;
+  root.classList.toggle("liquid", g.mode === "all");
+  root.classList.toggle("dockGlass", g.mode === "dock");
+  root.style.setProperty("--frost", g.frost * .21 + "px");
+  root.style.setProperty("--glass-light", 1.24 - g.tint * .006);
+  root.style.setProperty("--glass-color", g.saturation * 2.4 + "%");
+  root.style.setProperty("--panel-density", g.surface * .9 + "%");
+  root.dataset.bend = String(g.refraction * .45);
+  window.dispatchEvent(new Event("glasschange"));
+}
+applyGlass(readGlass());
+
+function GlassSettings() {
+  const [glass, setGlass] = useState(readGlass);
+  function change(patch) {
+    const next = { ...glass, ...patch };
+    setGlass(next);
+    localStorage.vonaGlassSettings = JSON.stringify(next);
+    localStorage.vonaGlass = next.mode === "off" ? "off" : "on";
+    applyGlass(next);
+  }
+  return <section className="glassOptions">
+    <h3><Droplet size={17} /> HyperGlass</h3>
+    <div role="group" aria-label="Где использовать HyperGlass" className="audioChoice">
+      {Object.entries({off:"Выкл", dock:"Только плеер", all:"Везде"}).map(([mode, label]) =>
+        <button key={mode} data-mode={mode} aria-pressed={glass.mode === mode}
+          onClick={() => change({mode})}>{label}</button>)}
+    </div>
+    {glass.mode !== "off" && <details onToggle={() => window.dispatchEvent(new Event("glasschange"))}>
+      <summary>Настроить стекло</summary>
+      <div className="glassSample" aria-hidden="true"><div>Vona</div></div>
+      {controls.map(([key, label]) => <label key={key}>
+        <span>{label}</span>
+        <input type="range" min="0" max="100" value={glass[key]} aria-label={label}
+          style={{"--pc": glass[key] + "%"}} onChange={e => change({[key]: e.target.valueAsNumber})} />
+        <output>{glass[key]}%</output>
+      </label>)}
+      <button className="link" onClick={() => change(defaults)}><RotateCcw size={14} /> Сбросить параметры</button>
+    </details>}
+  </section>;
+}
 
 function PlaybackSettings() {
   const [skip, setSkip] = useState(localStorage.vonaSkip !== "off");
@@ -174,6 +237,7 @@ export function Appearance({ theme, rpc }) {
   return (
     <div className="appearance">
       <h2>Настройки</h2>
+      <GlassSettings />
       <h3>Фон приложения</h3>
       <div className="swatches">
         {["dark", "cover", "picture"].map((id, i) => (

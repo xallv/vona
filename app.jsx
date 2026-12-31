@@ -721,6 +721,7 @@ function App({ initial }) {
           ) : modal === "rpc" ? (
             <Settings
               rpc={rpc}
+              retry={() => events.dispatchEvent(new Event("retry-discord"))}
               status={status}
               change={(id) => {
                 localStorage.discordEnabled = id ? "on" : "off";

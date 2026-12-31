@@ -427,11 +427,13 @@ export function useDiscord(id, status) {
         s = now(),
         t = s.current;
       const posting = !!(s.playing && t);
-      status(
-        posting
-          ? "Подключение к Discord…"
-          : "Включено. Статус появится при воспроизведении.",
-      );
+      if (!posting || !timeout) {
+        status(
+          posting
+            ? "Подключение к Discord…"
+            : "Включено. Статус появится при воспроизведении.",
+        );
+      }
       try {
         const r = await (
           await post(
@@ -446,6 +448,7 @@ export function useDiscord(id, status) {
                   cover: t.cover,
                 }
               : { id },
+            AbortSignal.timeout(22000),
           )
         ).json();
         if (!alive || seq !== n || !posting) return;
@@ -465,6 +468,7 @@ export function useDiscord(id, status) {
       last = key;
       seq++;
       clearTimeout(timeout);
+      timeout = undefined;
       clearTimeout(debounce);
       debounce = setTimeout(send, force ? 350 : key ? 90 : 450);
     }
@@ -473,6 +477,7 @@ export function useDiscord(id, status) {
     const disconnect = () => navigator.sendBeacon("/presence", "{}");
     events.addEventListener("tick", tick);
     events.addEventListener("seek", refresh);
+    events.addEventListener("retry-discord", refresh);
     window.addEventListener("pagehide", disconnect);
     if (now().playing) update();
     else status("Включено. Статус появится при воспроизведении.");
@@ -482,6 +487,7 @@ export function useDiscord(id, status) {
       clearTimeout(debounce);
       events.removeEventListener("tick", tick);
       events.removeEventListener("seek", refresh);
+      events.removeEventListener("retry-discord", refresh);
       window.removeEventListener("pagehide", disconnect);
       disconnect();
     };

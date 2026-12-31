@@ -131,6 +131,45 @@ dialog:has(.appearance) {
   padding-top: 10px;
 }
 .failures small { display: block; font-variant-numeric: tabular-nums; }
+.glassOptions h3, .glassOptions .link {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.glassOptions summary { cursor: pointer; padding: 8px 4px; font-size: 14px; }
+.glassOptions summary::marker { color: var(--sub); }
+.glassOptions .audioChoice button { padding: 8px 2px; font-size: 13px; }
+.glassSample {
+  background:
+    radial-gradient(circle at 30% 42%, var(--accent) 0 11%, transparent 11.5%),
+    linear-gradient(125deg, #162e3e 32%, #377381 32% 57%, #8b6aab 57% 72%, #222b4a 72%);
+  border-radius: 14px;
+  padding: 16px 14%;
+  margin: 6px 0 18px;
+}
+.glassSample > div {
+  padding: 14px;
+  text-align: center;
+  font-size: 18px;
+  font-weight: 750;
+  text-shadow: 0 1px 5px #0008;
+}
+.inside .glassOptions label {
+  display: grid;
+  grid-template-columns: minmax(100px, 1fr) 1.4fr 42px;
+  align-items: center;
+  gap: 10px;
+  color: var(--ink);
+}
+.inside .glassOptions input[type="range"] {
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  min-width: 0;
+}
+.glassOptions input[type="range"]::-webkit-slider-thumb { transform: scale(1.15); }
+.glassOptions output { text-align: right; color: var(--sub); font-variant-numeric: tabular-nums; }
+.glassOptions .link { margin: 4px 0 12px auto; font-size: 13px; }
 .liquid .app:not(:has(.wallpaper)) {
   background:
     radial-gradient(ellipse 42% 65% at 2% 12%, color-mix(in srgb, var(--accent) 34%, transparent), transparent),
@@ -141,6 +180,8 @@ dialog:has(.appearance) {
 .liquid .welcome {
   background: transparent;
 }
+.glassSample > div,
+.dockGlass .app :is(footer, .focus .controls),
 .liquid
   .app
   :is(
@@ -158,7 +199,8 @@ dialog:has(.appearance) {
     .preferences:only-child,
     .welcome header .icon
   ) {
-  --glass-base: #1b253042;
+  --glass-fill: var(--panel-density);
+  --glass-base: #1b253094;
   background:
     radial-gradient(
       ellipse 145px 110px at var(--shine, 16% -26%),
@@ -172,7 +214,7 @@ dialog:has(.appearance) {
       #ffffff03 72%,
       #bcdcff1c
     ),
-    var(--glass-base);
+    color-mix(in srgb, var(--glass-base) var(--glass-fill), transparent);
   border: 0;
   box-shadow:
     inset 1px 1px 0 #ffffff68,
@@ -181,17 +223,20 @@ dialog:has(.appearance) {
     inset 0 -3px 6px #b1dbff12,
     inset 0 0 0 2px #0b142832,
     0 7px 22px #05091738;
-  backdrop-filter: blur(11px) saturate(148%) var(--lens, brightness(1));
+  backdrop-filter: blur(var(--frost)) saturate(var(--glass-color)) brightness(var(--glass-light)) var(--lens, brightness(1));
   color: var(--ink);
 }
+.glassSample > div,
+.dockGlass .app footer,
 .liquid .app :is(nav, footer, aside, article) {
-  --glass-base: #0c14205c;
+  --glass-base: #0c1420cc;
   border-radius: 22px;
 }
 .liquid .app article {
-  --glass-base: #090f19a6;
+  --glass-base: #090f19;
+  --glass-fill: min(100%, 20% + var(--panel-density));
 }
-.liquid .app nav > button.on, .liquid .app .toggle {
+.liquid .app nav > button.on, :is(.liquid,.dockGlass) .app .toggle {
   box-shadow: inset 0 1px 0 #ffffff69, inset 0 -1px 1px #ffffff36, 0 3px 9px #060e2029;
 }
 .liquid .app nav > button.on {
@@ -217,18 +262,19 @@ dialog:has(.appearance) {
 .liquid nav > button.on {
   background: #ffffff19;
 }
-.liquid .app footer {
+:is(.liquid,.dockGlass) .app footer {
   margin: 9px;
   height: calc(var(--foot) - 6px);
 }
-.liquid .focus .controls {
+:is(.liquid,.dockGlass) .focus .controls {
+  border-radius: 28px;
   padding: 6px 14px;
   --glass-base: #13181a4d;
 }
-.liquid .focus .controls button:hover {
+:is(.liquid,.dockGlass) .focus .controls button:hover {
   background: #ffffff24;
 }
-.liquid .focus .controls .icon {
+:is(.liquid,.dockGlass) .focus .controls .icon {
   border-radius: 50%;
 }
 .liquid .app header .search {
@@ -244,6 +290,8 @@ dialog:has(.appearance) {
 @media (prefers-reduced-transparency: reduce),
   (prefers-contrast: more),
   (forced-colors: active) {
+  .glassSample > div,
+  .dockGlass .app :is(footer, .focus .controls),
   .liquid
     .app
     :is(
@@ -333,8 +381,8 @@ dialog:has(.appearance) {
   border-radius: 18px;
   overflow: clip;
 }
-.freeLayout.liquid .app footer.detached {
-  background-color: #14161999;
+.freeLayout:is(.liquid,.dockGlass) .app footer.detached {
+  background-color: color-mix(in srgb, #141619 var(--glass-fill), transparent);
 }
 .freeLayout .app nav.detached {
   overflow: auto;

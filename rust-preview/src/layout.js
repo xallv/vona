@@ -55,9 +55,6 @@
   const grid = icon(
     '<rect x="3" y="3" width="18" height="18" rx="4"/><path d="M10 3v18m0-10h11"/>',
   );
-  const drop = icon(
-    '<path d="M12 2c-2 4-7 8-7 12a7 7 0 0 0 14 0c0-4-5-8-7-12Z"/><path d="M8.5 14a3 3 0 0 0 2 3"/>',
-  );
   const grip = icon(
     '<path d="M9 6h.01M9 12h.01M9 18h.01M15 6h.01M15 12h.01M15 18h.01" stroke-width="3"/>',
   );
@@ -102,16 +99,24 @@
   });
   let lensId = 0;
   function updateLenses() {
-    const enabled = html.classList.contains("liquid") && !before;
+    const all = html.classList.contains("liquid");
+    const enabled = (all || html.classList.contains("dockGlass")) && !before;
+    const targets = new Set(enabled ? document.querySelectorAll(
+      "footer, .focus .controls, .glassOptions details[open] .glassSample > div" +
+      (all ? ", .app nav, .app aside" : "")
+    ) : []);
     for (const [panel, svg] of lenses) {
-      if (enabled && panel.isConnected) continue;
+      if (targets.has(panel)) {
+        $("feDisplacementMap", svg).setAttribute("scale", html.dataset.bend);
+        continue;
+      }
       resizeLens.unobserve(panel);
       panel.style.removeProperty("--lens");
       svg.remove();
       lenses.delete(panel);
     }
     if (!enabled) return;
-    for (const panel of document.querySelectorAll(".app :is(nav, footer, aside, .focus .controls)")) {
+    for (const panel of targets) {
       if (lenses.has(panel)) continue;
       const id = "lens" + ++lensId;
       const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
@@ -121,40 +126,21 @@
         <feDisplacementMap in="SourceGraphic" in2="rim" scale="30" xChannelSelector="R" yChannelSelector="G"/>
       </filter>`;
       document.body.append(svg);
+      $("feDisplacementMap", svg).setAttribute("scale", html.dataset.bend);
       panel.style.setProperty("--lens", "url(#" + id + ")");
       lenses.set(panel, svg);
       resizeLens.observe(panel);
     }
   }
-  function glass(on) {
-    html.classList.toggle("liquid", on);
-    updateLenses();
-    document
-      .querySelectorAll(".materialSwitch")
-      .forEach((b) => b.setAttribute("aria-checked", String(on)));
-  }
-  glass(localStorage.vonaGlass === "on");
-  function toggle() {
-    const on = !html.classList.contains("liquid");
-    glass(on);
-    localStorage.vonaGlass = on ? "on" : "off";
-  }
+  window.addEventListener("glasschange", updateLenses);
   function controls() {
     const settings = $(".appearance");
     const rpc = $(".appearance .discordRow");
     if (rpc)
       rpc.dataset.state =
         localStorage.discordEnabled === "off" ? "Выкл" : "Вкл";
-    if (settings && !$(".materialSwitch", settings)) {
-      const b = button(
-        "HyperGlass",
-        drop + "HyperGlass<i></i>",
-        toggle,
-        "glassSwitch materialSwitch",
-      );
-      b.setAttribute("role", "switch");
-      b.setAttribute("aria-checked", String(html.classList.contains("liquid")));
-      $("h2", settings).after(b);
+    if (settings && !$(".layoutSettings", settings)) {
+      const b = $(".glassOptions", settings);
       if ($(".layout"))
         b.after(
           button(
@@ -668,7 +654,7 @@
     "pointermove",
     (e) => {
       if (
-        !html.classList.contains("liquid") ||
+        !html.matches(".liquid,.dockGlass") ||
         before ||
         matchMedia("(prefers-reduced-motion: reduce)").matches
       )

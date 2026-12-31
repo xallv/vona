@@ -245,7 +245,7 @@ export function Import({ finish, first = false, initial = "" }) {
     </div>
   );
 }
-export function Settings({ rpc, change, status }) {
+export function Settings({ rpc, change, status, retry }) {
   return (
     <>
       <h2>Discord Rich Presence</h2>
@@ -259,6 +259,9 @@ export function Settings({ rpc, change, status }) {
           {rpc ? "Отключить" : "Включить"}
         </button>
       </div>
+      {rpc && status.includes("Повтор") && (
+        <button className="link" onClick={retry}>Повторить сейчас</button>
+      )}
     </>
   );
 }
