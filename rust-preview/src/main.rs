@@ -9,10 +9,21 @@ use tao::{
     dpi::LogicalSize,
     event::{Event, WindowEvent},
     event_loop::{ControlFlow, EventLoopBuilder},
-    platform::windows::IconExtWindows,
+    platform::windows::{EventLoopBuilderExtWindows, IconExtWindows},
     window::{Icon, ResizeDirection::*, WindowBuilder},
 };
+use windows::Win32::UI::{
+    Input::KeyboardAndMouse::{
+        MOD_NOREPEAT, RegisterHotKey, VK_MEDIA_NEXT_TRACK, VK_MEDIA_PLAY_PAUSE, VK_MEDIA_PREV_TRACK,
+    },
+    WindowsAndMessaging::{MSG, WM_HOTKEY},
+};
 use wry::{NewWindowResponse, WebContext, WebViewBuilder, WebViewBuilderExtWindows};
+const MEDIA: [(u16, &str); 3] = [
+    (VK_MEDIA_PLAY_PAUSE.0, "MediaPlayPause"),
+    (VK_MEDIA_NEXT_TRACK.0, "MediaTrackNext"),
+    (VK_MEDIA_PREV_TRACK.0, "MediaTrackPrevious"),
+];
 #[cfg(not(feature = "smoke"))]
 const HOST: &str = "127.0.0.1:38768";
 #[cfg(not(feature = "smoke"))]
@@ -23,8 +34,28 @@ const HOST: &str = "127.0.0.1:38769";
 const ORIGIN: &str = "http://127.0.0.1:38769";
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let server = tiny_http::Server::http(HOST).map_err(|e| e.to_string())?;
-    let events = EventLoopBuilder::<String>::with_user_event().build();
+    let sender =
+        std::rc::Rc::new(std::cell::OnceCell::<tao::event_loop::EventLoopProxy<String>>::new());
+    let send = sender.clone();
+    let events = EventLoopBuilder::<String>::with_user_event()
+        .with_msg_hook(move |ptr| {
+            // Tao passes the thread's MSG before WebView2 consumes keyboard input.
+            let msg = unsafe { &*ptr.cast::<MSG>() };
+            if msg.message == WM_HOTKEY {
+                for (id, name) in MEDIA {
+                    if msg.wParam.0 == id as usize {
+                        if let Some(proxy) = send.get() {
+                            let _ = proxy.send_event(name.into());
+                        }
+                        return true;
+                    }
+                }
+            }
+            false
+        })
+        .build();
     let proxy = events.create_proxy();
+    let _ = sender.set(proxy.clone());
     let window = WindowBuilder::new()
         .with_title("Vona · Rust Preview")
         .with_window_icon(Icon::from_resource(1, None).ok())
@@ -86,6 +117,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             }
         })
         .build(&window)?;
+    let mut registered = false;
     events.run(move |event, _, control| {
         let _keep = &web;
         *control = ControlFlow::Wait;
@@ -96,12 +128,36 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             } => *control = ControlFlow::Exit,
             Event::UserEvent(s) => match s.as_str() {
                 #[cfg(feature = "smoke")]
+                "test-pause" => unsafe {
+                    use windows::Win32::{
+                        Foundation::WPARAM, UI::WindowsAndMessaging::PostMessageW,
+                    };
+                    let _ = PostMessageW(
+                        None,
+                        WM_HOTKEY,
+                        WPARAM(VK_MEDIA_PLAY_PAUSE.0 as usize),
+                        Default::default(),
+                    );
+                },
+                #[cfg(feature = "smoke")]
                 msg if msg.starts_with("smoke:") => {
                     println!("{msg}");
                     if !msg.starts_with("smoke: OK") {
                         std::process::exit(1)
                     }
                     *control = ControlFlow::Exit;
+                }
+                name if MEDIA.iter().any(|(_, key)| *key == name) => {
+                    let _ = web.evaluate_script(&format!(
+                        "window.dispatchEvent(new KeyboardEvent('keydown',{{code:'{name}'}}))"
+                    ));
+                }
+                "media" if !registered => {
+                    // Thread registrations expire on exit. Leave busy keys to their owner.
+                    for (id, _) in MEDIA {
+                        let _ = unsafe { RegisterHotKey(None, id.into(), MOD_NOREPEAT, id.into()) };
+                    }
+                    registered = true;
                 }
                 "close" => *control = ControlFlow::Exit,
                 "min" => window.set_minimized(true),

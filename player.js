@@ -3,6 +3,14 @@ import { lookupLyrics } from "./lyrics.js";
 import { useSyncExternalStore } from "react";
 const $ = (id) => document.getElementById(id);
 export const events = new EventTarget();
+export function historyRows() {
+  try {
+    const rows = JSON.parse(localStorage.vonaFailures);
+    if (Array.isArray(rows)) return rows;
+  } catch {}
+  return [];
+}
+let deadline;
 let adapter,
   current,
   serial = 0,
@@ -40,7 +48,15 @@ export function volume(v) {
   publish({ volume: v });
 }
 export function toggle() {
-  if (adapter?.play) playing ? adapter.pause() : adapter.play();
+  if (adapter?.play) {
+    if (playing) {
+      clearTimeout(deadline);
+      adapter.pause();
+    } else {
+      adapter.watch();
+      adapter.play();
+    }
+  }
   else if (current) play(current);
 }
 const scripts = {};
@@ -68,6 +84,8 @@ function frame(src, klass) {
   return el;
 }
 export async function play(track) {
+  clearTimeout(deadline);
+  window.ipc?.postMessage("media");
   const id = ++serial,
     valid = () => id === serial;
   adapter?.stop?.();
@@ -89,8 +107,32 @@ export async function play(track) {
     error: "",
     loading: true,
   });
+  let expected = track.duration || 0;
+  let lastPosition = 0;
+  function watch() {
+    if (!valid()) return;
+    clearTimeout(deadline);
+    deadline = setTimeout(() => message(
+      navigator.onLine === false ? "Нет подключения к сети" :
+      lastPosition ? "Воспроизведение остановилось на 18 с" : "Трек не запустился за 18 с"
+    ), 18000);
+  }
+  function progress(time, duration) {
+    if (!valid()) return;
+    if (time !== lastPosition && playing) watch();
+    lastPosition = time;
+    tick(time, duration);
+  }
   const end = () => {
     if (valid()) {
+      clearTimeout(deadline);
+      const length = Math.max(expected, snap.duration);
+      if (length && snap.time + Math.min(5, length * 0.1) < length) {
+        message(snap.duration > 0 && snap.duration + 5 < expected && snap.time >= snap.duration - 3
+          ? "Источник отдал только короткую версию"
+          : "Источник завершил трек раньше конца");
+        return;
+      }
       state(false);
       events.dispatchEvent(new Event("ended"));
     }
@@ -99,12 +141,28 @@ export async function play(track) {
     track.alternate?.source ||
     (track.source === "SoundCloud" ? track.source : preferred());
   function message(error, rows) {
-    if (valid())
+    if (valid()) {
+      ++serial;
+      clearTimeout(deadline);
+      adapter?.stop?.();
+      adapter = null;
+      $("widget").replaceChildren();
+      playing = false;
+      const entry = {
+        date: Date.now(), title: track.title, artist: track.artist, source, error,
+        position: Math.floor(snap.time), duration: Math.round(Math.max(expected, snap.duration)),
+      };
+      try {
+        localStorage.vonaFailures = JSON.stringify([entry, ...historyRows()].slice(0, 40));
+      } catch {}
+      events.dispatchEvent(new Event("history"));
       publish({
+        playing: false, seekable: false, vol: false,
         error,
         loading: false,
         issue: { source, rows, error, track },
       });
+    }
   }
   const failed = () => {
     if (valid()) {
@@ -118,7 +176,7 @@ export async function play(track) {
   };
   const ready = (a) => {
     if (!valid()) return;
-    adapter = a;
+    adapter = { ...a, watch };
     publish({ loading: false, seekable: !!a.seek, vol: !!a.volume });
     a.volume?.(snap.volume);
     a.play();
@@ -133,7 +191,9 @@ export async function play(track) {
       message("Точного совпадения нет", rows);
       return;
     }
-    publish({ recording });
+    expected = recording.duration || expected;
+    publish({ recording, duration: expected });
+    watch();
     if (recording.source === "YouTube Music") {
       if (!/^[\w-]{11}$/.test(recording.id)) return failed();
       const mount = document.createElement("div");
@@ -161,22 +221,27 @@ export async function play(track) {
               seek: (t) => yt.seekTo(t, true),
             }),
           onAutoplayBlocked: () => {
-            if (valid())
+            if (valid()) {
+              clearTimeout(deadline);
               publish({ error: "Нажми ▶ в плеере YouTube для запуска." });
+            }
           },
-          onError: () => {
+          onError: ({ data }) => {
             clearInterval(timer);
-            failed();
+            message([101, 150].includes(data) ? "YouTube запретил встроенное воспроизведение" : "Ошибка YouTube (" + data + ")");
           },
           onStateChange: ({ data }) => {
             if (!valid()) return;
             clearInterval(timer);
+            if (data === 2 && (playing || lastPosition)) clearTimeout(deadline);
+            if ((data === 1 || data === 3) && !playing) watch();
             state(data === 1);
+            if (data === 0 && yt.getCurrentTime() > 0) tick(yt.getCurrentTime(), yt.getDuration());
             if (data === 0) end();
             if (data === 1) publish({ error: "", issue: null });
             if (data === 1)
               timer = setInterval(() => {
-                if (valid()) tick(yt.getCurrentTime(), yt.getDuration());
+                if (valid()) progress(yt.getCurrentTime(), yt.getDuration());
               }, 350);
           },
         },
@@ -198,13 +263,21 @@ export async function play(track) {
       if (!valid()) return;
       const w = SC.Widget(el),
         e = SC.Widget.Events;
-      w.bind(e.PLAY, () => valid() && state(true));
-      w.bind(e.PAUSE, () => valid() && state(false));
+      w.bind(e.PLAY, () => {
+        if (!valid()) return;
+        if (!playing) watch();
+        state(true);
+      });
+      w.bind(e.PAUSE, () => {
+        if (!valid()) return;
+        if (playing || lastPosition) clearTimeout(deadline);
+        state(false);
+      });
       w.bind(e.ERROR, failed);
       w.bind(e.FINISH, end);
-      w.bind(e.PLAY_PROGRESS, (p) => valid() && tick(p.currentPosition / 1000));
+      w.bind(e.PLAY_PROGRESS, (p) => progress(p.currentPosition / 1000));
       w.bind(e.READY, () => {
-        w.getDuration((d) => valid() && tick(0, d / 1000));
+        w.getDuration((d) => valid() && tick(snap.time, d / 1000));
         ready({
           stop: () => {
             for (const key of [
@@ -227,12 +300,9 @@ export async function play(track) {
       failed();
       return;
     }
-    setTimeout(() => {
-      if (valid() && !adapter?.play) failed();
-    }, 18000);
-  } catch {
+  } catch (err) {
     if (valid() && track.source === "Яндекс Музыка" && !snap.recording)
       message("Поиск " + source + " недоступен");
-    else failed();
+    else message(err?.message === "timeout" ? "Сервис не ответил за 13 с" : "Ошибка загрузки плеера");
   }
 }

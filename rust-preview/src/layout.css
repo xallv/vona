@@ -119,10 +119,24 @@ dialog:has(.appearance) {
     left: 46%;
   }
 }
+.failures {
+  margin: 12px 10px;
+  font-size: 14px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.failures summary { cursor: pointer; }
+.failures p {
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+}
+.failures small { display: block; font-variant-numeric: tabular-nums; }
 .liquid .app:not(:has(.wallpaper)) {
   background:
-    radial-gradient(ellipse at 9% 0%, #39443980, transparent 56%),
-    radial-gradient(ellipse at 86% 108%, #30435870, transparent 58%), #0c0e10;
+    radial-gradient(ellipse 42% 65% at 2% 12%, color-mix(in srgb, var(--accent) 34%, transparent), transparent),
+    radial-gradient(ellipse 52% 54% at 74% 112%, #536cafad, transparent),
+    radial-gradient(ellipse 42% 42% at 100% 20%, #417c8080, transparent),
+    #0c1118;
 }
 .liquid .welcome {
   background: transparent;
@@ -132,6 +146,8 @@ dialog:has(.appearance) {
   :is(
     nav,
     footer,
+    aside,
+    article,
     header .search,
     header .add,
     .arrangeBtn,
@@ -142,35 +158,44 @@ dialog:has(.appearance) {
     .preferences:only-child,
     .welcome header .icon
   ) {
-  --glass-base: rgba(38, 42, 45, 0.49);
+  --glass-base: #1b253042;
   background:
     radial-gradient(
-      ellipse 165px 95px at var(--shine, 16% -26%),
-      #ffffff1d,
+      ellipse 145px 110px at var(--shine, 16% -26%),
+      #f1faff35,
       transparent 95%
     ),
     linear-gradient(
       138deg,
-      #ffffff12,
-      transparent 35%,
-      #ffffff04 78%,
-      #ffffff0d
+      #ffffff24,
+      transparent 30%,
+      #ffffff03 72%,
+      #bcdcff1c
     ),
     var(--glass-base);
   border: 0;
   box-shadow:
-    inset 0 1px 0 #ffffff46,
-    inset 1px 0 0 #ffffff19,
-    inset -1px 0 0 #ffffff1a,
-    inset 0 -1px 0 #ffffff24,
-    inset 0 0 5px #ffffff0a,
-    0 6px 18px #0002;
-  backdrop-filter: blur(19px) saturate(160%) brightness(0.93);
+    inset 1px 1px 0 #ffffff68,
+    inset -1px -1px 0 #c6e7ff42,
+    inset 0 2px 3px #ffffff16,
+    inset 0 -3px 6px #b1dbff12,
+    inset 0 0 0 2px #0b142832,
+    0 7px 22px #05091738;
+  backdrop-filter: blur(11px) saturate(148%) var(--lens, brightness(1));
   color: var(--ink);
 }
-.liquid .app :is(nav, footer) {
-  --glass-base: #12161991;
-  border-radius: 21px;
+.liquid .app :is(nav, footer, aside, article) {
+  --glass-base: #0c14205c;
+  border-radius: 22px;
+}
+.liquid .app article {
+  --glass-base: #090f19a6;
+}
+.liquid .app nav > button.on, .liquid .app .toggle {
+  box-shadow: inset 0 1px 0 #ffffff69, inset 0 -1px 1px #ffffff36, 0 3px 9px #060e2029;
+}
+.liquid .app nav > button.on {
+  background: linear-gradient(120deg, #ffffff26, #ffffff0e);
 }
 .liquid .app :is(.add, .search, .arrangeBtn, .focus .controls, .desc .actions) {
   border-radius: 28px;
@@ -224,6 +249,9 @@ dialog:has(.appearance) {
     :is(
       nav,
       footer,
+      aside,
+      article,
+      .preferences:only-child,
       header .search,
       header .add,
       .arrangeBtn,

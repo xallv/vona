@@ -6,6 +6,7 @@ if(location.origin==="http://127.0.0.1:38769")window.addEventListener("DOMConten
  };
  try{
  localStorage.discordEnabled="off";
+ localStorage.vonaGlass="on";
  if(!sessionStorage.imported){
  await wait(()=>get("textarea"),"import screen");
  const area=get("textarea");
@@ -14,14 +15,32 @@ if(location.origin==="http://127.0.0.1:38769")window.addEventListener("DOMConten
  await wait(()=>get(".submit:not(:disabled)"),"form");
  get(".submit").click();
  await wait(()=>get(".track"),"import");
+ // Insert an unavailable recording in this disposable profile to exercise automatic skip.
+ await new Promise((resolve,reject)=>{
+   const open=indexedDB.open("vona");
+   open.onerror=()=>reject(open.error);
+   open.onsuccess=()=>{
+     const tx=open.result.transaction("library","readwrite");
+     const store=tx.objectStore("library"), read=store.get("songs");
+     read.onsuccess=()=>store.put([{...read.result[0],url:"test-missing",alternate:{source:"YouTube Music",id:"invalid"}},...read.result],"songs");
+     tx.oncomplete=resolve;
+     tx.onabort=()=>reject(tx.error);
+   };
+ });
  sessionStorage.imported="1";location.reload();return;
  }
  await wait(()=>get(".track"),"persist");
  get(".track").click();
+ await wait(()=>JSON.parse(localStorage.vonaFailures||"[]").length===1 && get(".track + .track.chosen"),"history and auto skip");
  await wait(()=>get(".scrub span")?.textContent.match(/0:0[1-9]/),"playback");
+ await wait(()=>get("html.liquid footer") && getComputedStyle(get("footer")).backdropFilter.includes("lens") && get("feImage[href]"),"HyperGlass");
+ window.ipc.postMessage("test-pause");
+ await wait(()=>get('.toggle[aria-label="Играть"]'),"media pause");
+ window.ipc.postMessage("test-pause");
+ await wait(()=>get('.toggle[aria-label="Пауза"]'),"media resume");
  get(".identity").click();
  await wait(()=>get(".words button"),"lyrics");
  get(".words button").click();
- window.ipc.postMessage("smoke: OK import, reload, playback, lyrics and line click");
+ window.ipc.postMessage("smoke: OK import, reload, error log, auto skip, playback, HyperGlass, media pause/resume, lyrics and line click");
  }catch(e){window.ipc.postMessage("smoke: FAIL "+e.message)}
 });

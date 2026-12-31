@@ -207,8 +207,22 @@ function App({ initial }) {
   const error = useSyncExternalStore(subscribe, () => now().error);
   const issue = useSyncExternalStore(subscribe, () => now().issue);
   const [dismissed, dismiss] = useState(null);
+  const skipped = useRef(0);
+  const autoSkip = issue && localStorage.vonaSkip !== "off" &&
+    issue.track.url === t?.url && skipped.current < queue.length - 1 &&
+    (repeat || index < queue.length - 1);
+  useEffect(() => {
+    if (!autoSkip) return;
+    toast("«" + issue.track.title + "» · " + issue.error + ". Пропускаю");
+    const timeout = setTimeout(() => {
+      if (now().issue !== issue || localStorage.vonaSkip === "off") return;
+      skipped.current++;
+      start(queue, (index + 1) % queue.length, mixed, true);
+    }, 2500);
+    return () => clearTimeout(timeout);
+  }, [autoSkip, issue, queue, index, mixed]);
   const choosing =
-    issue && issue !== dismissed && t?.url === issue.track.url && !modal;
+    !autoSkip && issue && issue !== dismissed && t?.url === issue.track.url && !modal;
   const timer = useRef();
   function toast(msg) {
     clearTimeout(timer.current);
@@ -229,8 +243,9 @@ function App({ initial }) {
     O(false);
     if (key !== "queue") localStorage.selection = key;
   }
-  function start(a, i = 0, mix = false) {
+  function start(a, i = 0, mix = false, skipping = false) {
     if (!a[i]) return;
+    if (!skipping) skipped.current = 0;
     U(a);
     I(i);
     Z(mix);
@@ -287,6 +302,7 @@ function App({ initial }) {
         ? songs.map((x) => (x.url === t.url ? selected : x))
         : [selected, ...songs],
     });
+    skipped.current = 0;
     play(selected);
   }
   async function deleteList() {
@@ -319,6 +335,15 @@ function App({ initial }) {
   useEffect(() => {
     const end = () => step(1, true),
       key = (e) => {
+        const code = e.code || e.key;
+        if (["MediaPlayPause", "MediaTrackNext", "MediaTrackPrevious"].includes(code)) {
+          e.preventDefault();
+          if (e.repeat) return;
+          if (!t) start(tracks);
+          else if (code === "MediaPlayPause") toggle();
+          else step(code === "MediaTrackNext" ? 1 : -1);
+          return;
+        }
         if (modal || choosing || e.target.closest("input,textarea,select"))
           return;
         if (e.key === "Escape" && full) focus(false);

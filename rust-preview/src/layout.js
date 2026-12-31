@@ -71,10 +71,66 @@
     b.onclick = fn;
     return b;
   }
+  // Bend only the backdrop around the rounded edge. Text stays in the foreground.
+  const lenses = new Map();
+  const resizeLens = new ResizeObserver((entries) => {
+    for (const {target: panel} of entries) {
+      const svg = lenses.get(panel);
+      if (!svg || !panel.offsetWidth || !panel.offsetHeight) continue;
+      const canvas = document.createElement("canvas");
+      const w = canvas.width = Math.ceil(panel.offsetWidth / 2);
+      const h = canvas.height = Math.ceil(panel.offsetHeight / 2);
+      const ctx = canvas.getContext("2d");
+      const pixels = ctx.createImageData(w, h);
+      const radius = Math.min(11, w / 2, h / 2);
+      for (let y = 0; y < h; y++) {
+        for (let x = 0; x < w; x++) {
+          const dx = x + .5 - w / 2, dy = y + .5 - h / 2;
+          const nx = Math.max(0, Math.abs(dx) - w / 2 + radius);
+          const ny = Math.max(0, Math.abs(dy) - h / 2 + radius);
+          const distance = Math.sqrt(nx * nx + ny * ny);
+          const bend = distance ? 126 * (distance / radius) ** 3 / distance : 0;
+          const i = (y * w + x) * 4;
+          pixels.data[i] = 128 - Math.sign(dx) * nx * bend;
+          pixels.data[i + 1] = 128 - Math.sign(dy) * ny * bend;
+          pixels.data[i + 3] = 255;
+        }
+      }
+      ctx.putImageData(pixels, 0, 0);
+      $("feImage", svg).setAttribute("href", canvas.toDataURL());
+    }
+  });
+  let lensId = 0;
+  function updateLenses() {
+    const enabled = html.classList.contains("liquid") && !before;
+    for (const [panel, svg] of lenses) {
+      if (enabled && panel.isConnected) continue;
+      resizeLens.unobserve(panel);
+      panel.style.removeProperty("--lens");
+      svg.remove();
+      lenses.delete(panel);
+    }
+    if (!enabled) return;
+    for (const panel of document.querySelectorAll(".app :is(nav, footer, aside, .focus .controls)")) {
+      if (lenses.has(panel)) continue;
+      const id = "lens" + ++lensId;
+      const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+      svg.style.cssText = "position:absolute;width:0;height:0;pointer-events:none";
+      svg.innerHTML = `<filter id="${id}" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
+        <feImage width="100%" height="100%" preserveAspectRatio="none" result="rim"/>
+        <feDisplacementMap in="SourceGraphic" in2="rim" scale="30" xChannelSelector="R" yChannelSelector="G"/>
+      </filter>`;
+      document.body.append(svg);
+      panel.style.setProperty("--lens", "url(#" + id + ")");
+      lenses.set(panel, svg);
+      resizeLens.observe(panel);
+    }
+  }
   function glass(on) {
     html.classList.toggle("liquid", on);
+    updateLenses();
     document
-      .querySelectorAll(".glassSwitch")
+      .querySelectorAll(".materialSwitch")
       .forEach((b) => b.setAttribute("aria-checked", String(on)));
   }
   glass(localStorage.vonaGlass === "on");
@@ -89,12 +145,12 @@
     if (rpc)
       rpc.dataset.state =
         localStorage.discordEnabled === "off" ? "Выкл" : "Вкл";
-    if (settings && !$(".glassSwitch", settings)) {
+    if (settings && !$(".materialSwitch", settings)) {
       const b = button(
-        "Liquid Glass",
-        drop + "Liquid Glass<i></i>",
+        "HyperGlass",
+        drop + "HyperGlass<i></i>",
         toggle,
-        "glassSwitch",
+        "glassSwitch materialSwitch",
       );
       b.setAttribute("role", "switch");
       b.setAttribute("aria-checked", String(html.classList.contains("liquid")));
@@ -327,6 +383,7 @@
     if (before || !$(".layout") || $("dialog[open]")) return;
     scene = screen();
     before = structuredClone(prefs);
+    updateLenses();
     html.classList.add("arranging");
     editor.hidden = false;
     refresh();
@@ -343,6 +400,7 @@
     html.classList.remove("arranging");
     handles.replaceChildren();
     apply();
+    updateLenses();
   }
   function position(el, r) {
     Object.assign(el.style, {
@@ -588,6 +646,7 @@
   function sync() {
     watcher.disconnect();
     controls();
+    updateLenses();
     if (before && screen() !== scene) end(false);
     if (before) refresh();
     else apply();
