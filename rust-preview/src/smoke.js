@@ -7,6 +7,7 @@ if(location.origin==="http://127.0.0.1:38769")window.addEventListener("DOMConten
  try{
  localStorage.discordEnabled="off";
  localStorage.vonaGlass="on";
+ localStorage.background="cover";
  if(!sessionStorage.imported){
  await wait(()=>get("textarea"),"import screen");
  const area=get("textarea");
@@ -33,6 +34,14 @@ if(location.origin==="http://127.0.0.1:38769")window.addEventListener("DOMConten
  get(".track").click();
  await wait(()=>JSON.parse(localStorage.vonaFailures||"[]").length===1 && get(".track + .track.chosen"),"history and auto skip");
  await wait(()=>get(".scrub span")?.textContent.match(/0:0[1-9]/),"playback");
+ const reduced=matchMedia("(prefers-reduced-motion: reduce)").matches;
+ async function checkCover(selector) {
+   await wait(()=>document.querySelectorAll(selector+" .coverField canvas").length===3,"cover layers "+selector);
+   const tile=get(selector+" canvas");
+   const initial=getComputedStyle(tile).transform;
+   if(!reduced) await wait(()=>getComputedStyle(tile).transform!==initial,"cover motion "+selector);
+ }
+ await checkCover(".wallpaper.cover");
  await wait(()=>get("html.liquid footer") && getComputedStyle(get("footer")).backdropFilter.includes("lens") && get("feImage[href]"),"HyperGlass");
  get("nav .preferences").click();
  await wait(()=>get(".glassOptions summary"),"glass settings");
@@ -56,6 +65,9 @@ if(location.origin==="http://127.0.0.1:38769")window.addEventListener("DOMConten
  window.ipc.postMessage("test-pause");
  await wait(()=>get('.toggle[aria-label="Пауза"]'),"media resume");
  get(".identity").click();
+ await wait(()=>get(".focus .bigArt img")?.naturalWidth,"expanded player artwork");
+ await checkCover(".ambient");
+ if(!reduced && getComputedStyle(get(".wallpaper.cover canvas")).animationPlayState!=="paused") throw Error("hidden cover running");
  await wait(()=>get(".words button"),"lyrics");
  const words=get(".words"), rows=words.querySelectorAll("button");
  if(words.classList.contains("plain") || rows.length < 6) throw Error("need synced lyrics");
@@ -67,11 +79,15 @@ if(location.origin==="http://127.0.0.1:38769")window.addEventListener("DOMConten
  const before=words.scrollTop;
  rows[1].click();
  await wait(()=>rows[1].classList.contains("lit") && words.scrollTop>before,"lyric advance");
- await wait(()=>!rows[2].style.translate && !blur(rows[1]),"lyric settled");
+ const sheet=get(".lyricSheet");
+ if(!reduced && !sheet.getAnimations().length) throw Error("lyric motion missing");
+ await wait(()=>!sheet.getAnimations().length && !blur(rows[1]),"lyric settled");
+ const offset=rows[1].getBoundingClientRect().top-words.getBoundingClientRect().top;
+ if(Math.abs(offset-(words.clientHeight-rows[1].offsetHeight)*.38)>3) throw Error("lyric alignment");
  words.dispatchEvent(new WheelEvent("wheel",{bubbles:true,deltaY:90}));
  await wait(()=>words.classList.contains("browsing") && !blur(rows[5]),"manual reading");
  rows[2].click();
  await wait(()=>!words.classList.contains("browsing") && rows[2].classList.contains("lit"),"resume lyrics");
- window.ipc.postMessage("smoke: OK playback, HyperGlass, media keys, lyric depth, transition, browsing and seek");
+ window.ipc.postMessage("smoke: OK playback, animated covers, HyperGlass, media keys, lyric depth, transition, alignment, browsing and seek");
  }catch(e){window.ipc.postMessage("smoke: FAIL "+e.message)}
 });

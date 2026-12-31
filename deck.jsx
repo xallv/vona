@@ -24,6 +24,7 @@ import { active } from "./core.js";
 import { lyricsKey, lookupLyrics, peekLyrics } from "./lyrics.js";
 import { useSyncExternalStore } from "react";
 import { Art, B } from "./panels.jsx";
+import { CoverFlow } from "./CoverFlow.jsx";
 export const clock = (n) =>
   Number.isFinite(n)
     ? Math.floor(n / 60) + ":" + String(Math.floor(n % 60)).padStart(2, "0")
@@ -133,17 +134,21 @@ function subscribeLyrics(cb) {
 }
 function Lyrics({ lines, synced }) {
   const ref = useRef(),
-    raf = useRef(),
-    trailing = useRef([]),
+    motion = useRef(),
     manual = useRef(),
     initial = useRef(true);
   const i = useSyncExternalStore(subscribeLyrics, () =>
     synced ? active(lines, now().time) : -1,
   );
   function stopMotion() {
-    cancelAnimationFrame(raf.current);
-    for (const { row } of trailing.current) row.style.removeProperty("translate");
-    trailing.current = [];
+    if (!motion.current) return;
+    const { slide, distance, tails } = motion.current;
+    const progress = slide.effect.getComputedTiming().progress ?? 1;
+    slide.cancel();
+    for (const tail of tails) tail.cancel();
+    motion.current = null;
+    // Hand a wheel gesture or the next lyric the current visual position.
+    if (ref.current) ref.current.scrollTop -= distance * (1 - progress);
   }
   function stop() {
     stopMotion();
@@ -153,7 +158,8 @@ function Lyrics({ lines, synced }) {
   }
   function center(index, immediate = false) {
     const el = ref.current,
-      node = el?.children[index];
+      sheet = el?.firstElementChild,
+      node = sheet?.children[index];
     if (!node) return;
     stopMotion();
     const from = el.scrollTop;
@@ -173,35 +179,33 @@ function Lyrics({ lines, synced }) {
       return;
     }
     const gap = lines[index + 1]?.time - lines[index].time;
-    const distance = to - from;
-    const flowing = distance > 0 && distance < el.clientHeight * 0.65;
-    const ms = flowing ? Math.min(690, Math.max(180, (gap || 2) * 810)) : 410;
-    // Let the new line come into focus before the next lines follow it up.
-    // Keep actual scrolling in sync so a wheel gesture can take over mid-flight.
+    // Commit the scroll once. Animate the inverse offset at subpixel precision.
+    el.scrollTop = to;
+    const travel = el.scrollTop - from;
+    const limit = el.clientHeight * 0.65;
+    const distance = Math.max(-limit, Math.min(limit, travel));
+    const flowing = travel > 0 && travel <= limit;
+    const duration = flowing ? Math.min(850, Math.max(180, (gap || 2) * 820)) : 490;
+    const tails = [];
     if (flowing) {
-      for (let j = index + 1; j < el.children.length; j++) {
-        const row = el.children[j];
+      for (let j = index + 1; j < sheet.children.length; j++) {
+        const row = sheet.children[j];
         if (row.offsetTop > to + el.clientHeight + 80) break;
-        trailing.current.push({ row, lag: Math.min(0.13, (j - index) * 0.032) });
+        const lag = Math.min(22, distance * Math.min(0.16, (j - index) * 0.04));
+        tails.push(row.animate(
+          [{ translate: "0 0" }, { translate: "0 " + lag + "px", offset: 0.43 }, { translate: "0 0" }],
+          { duration, easing: "ease-in-out" },
+        ));
       }
     }
-    const ease = (u) => {
-      const x = Math.min(1, Math.max(0, u));
-      return 1 - (1 - x) ** 4 * (1 + 4 * x);
+    const slide = sheet.animate(
+      [{ transform: "translateY(" + distance + "px)" }, { transform: "translateY(0)" }],
+      { duration, easing: "cubic-bezier(.36, 0, .18, 1)" },
+    );
+    motion.current = { slide, distance, tails };
+    slide.onfinish = () => {
+      if (motion.current?.slide === slide) motion.current = null;
     };
-    const start = performance.now();
-    function frame(t) {
-      const u = Math.min(1, Math.max(0, (t - start) / ms));
-      const progress = flowing ? ease((u - 0.21) / 0.79) : ease(u);
-      el.scrollTop = from + distance * progress;
-      for (const { row, lag } of trailing.current) {
-        const follow = ease((u - 0.21 - lag) / (0.79 - lag));
-        row.style.translate = "0 " + distance * (progress - follow) + "px";
-      }
-      if (u < 1) raf.current = requestAnimationFrame(frame);
-      else stopMotion();
-    }
-    raf.current = requestAnimationFrame(frame);
   }
   useLayoutEffect(() => {
     if (!manual.current) center(i, initial.current);
@@ -239,6 +243,7 @@ function Lyrics({ lines, synced }) {
         if (["PageUp", "PageDown", "Home", "End", "ArrowUp", "ArrowDown", "Tab"].includes(e.key)) browse();
       }}
     >
+      <div className="lyricSheet">
       {lines.map((l, j) => (
         <button
           key={j}
@@ -255,6 +260,7 @@ function Lyrics({ lines, synced }) {
           {l.text}
         </button>
       ))}
+      </div>
     </div>
   );
 }
@@ -346,17 +352,7 @@ export function Focus({ ctx }) {
   const deck = useDeckMotion(shown);
   return (
     <section className={"focus " + (has && !hide ? "withLyrics" : "solo")}>
-      {art.map((url) => (
-        <div
-          key={url || "blank"}
-          className="ambient"
-          style={{
-            backgroundImage: url
-              ? "url(" + JSON.stringify(url) + ")"
-              : undefined,
-          }}
-        />
-      ))}
+      <CoverFlow url={t.cover} className="ambient" />
       <div className="dragTop" />
       <B label="Свернуть" className="collapse" onClick={ctx.close}>
         <ChevronDown />

@@ -1,4 +1,5 @@
 import { preferred } from "./recording.js";
+import { CoverFlow } from "./CoverFlow.jsx";
 import { events, historyRows } from "./player.js";
 import { useEffect, useState, useRef } from "react";
 import { ChevronRight, ImagePlus, Type, Check, Droplet, RotateCcw } from "lucide-react";
@@ -214,7 +215,9 @@ export function useTheme(track) {
     }
   }
   const url = cover || (mode === "picture" ? picture : null);
-  const backdrop = url ? (
+  const backdrop = cover ? (
+    <CoverFlow url={cover} className="wallpaper cover" />
+  ) : url ? (
     <div
       key={url}
       aria-hidden="true"
@@ -269,7 +272,7 @@ export function Appearance({ theme, rpc }) {
         </button>
       )}
       {mode === "cover" && (
-        <small>Фон и цвет логотипа меняются вместе с треком.</small>
+        <small>Цвета обложки плавно движутся на фоне и меняются вместе с треком.</small>
       )}
       <input
         ref={pic}
