@@ -202,8 +202,9 @@ fn activity(d: &Value, title: &str) -> Value {
     let start = now
         .as_secs()
         .saturating_sub(d["position"].as_f64().unwrap_or_default() as u64);
+    // Use State (artist) under the nickname, independently of the profile heading.
     let mut activity = json!({
-        "type":2, "status_display_type":0,
+        "type":2, "status_display_type":1,
         "name": if d["label"] == "vona" { "Vona" } else { "музыку" },
         "details":title.chars().take(125).collect::<String>(),
         "state":d["artist"].as_str().unwrap_or("Vona").chars().take(125).collect::<String>(),
@@ -330,14 +331,15 @@ mod tests {
     }
 
     #[test]
-    fn listening_label() {
-        let music = activity(&json!({"artist":"Artist"}), "Title");
-        assert_eq!(music["name"], "музыку");
-        assert_eq!(music["type"], 2);
-        assert_eq!(music["status_display_type"], 0);
-        assert_eq!(music["details"], "Title");
-        assert_eq!(music["state"], "Artist");
-        assert_eq!(activity(&json!({"label":"vona"}), "Title")["name"], "Vona");
+    fn compact_status_uses_artist_for_both_profile_headings() {
+        for (label, heading) in [("music", "музыку"), ("vona", "Vona")] {
+            let music = activity(&json!({"artist":"Исполнитель","label":label}), "Title");
+            assert_eq!(music["name"], heading);
+            assert_eq!(music["type"], 2);
+            assert_eq!(music["status_display_type"], 1);
+            assert_eq!(music["details"], "Title");
+            assert_eq!(music["state"], "Исполнитель");
+        }
     }
 
     #[test]

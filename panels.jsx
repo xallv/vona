@@ -251,8 +251,8 @@ export function Settings({ rpc, change, status, retry }) {
     <>
       <h2>Discord Rich Presence</h2>
       <p>
-        Во время воспроизведения Discord показывает название, исполнителя,
-        обложку и время трека. На паузе статус скрывается.
+        Под ником отображается исполнитель. Выбери заголовок для полной
+        карточки трека в профиле. На паузе статус скрывается.
       </p>
       <div className="audioChoice rpcLabel" role="group" aria-label="Подпись в Discord">
         {["music", "vona"].map((key) => (
