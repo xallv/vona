@@ -57,7 +57,21 @@ if(location.origin==="http://127.0.0.1:38769")window.addEventListener("DOMConten
  await wait(()=>get('.toggle[aria-label="Пауза"]'),"media resume");
  get(".identity").click();
  await wait(()=>get(".words button"),"lyrics");
- get(".words button").click();
- window.ipc.postMessage("smoke: OK import, reload, error log, auto skip, playback, HyperGlass, media pause/resume, lyrics and line click");
+ const words=get(".words"), rows=words.querySelectorAll("button");
+ if(words.classList.contains("plain") || rows.length < 6) throw Error("need synced lyrics");
+ rows[0].click();
+ await wait(()=>rows[0].classList.contains("lit"),"first lyric");
+ await new Promise(resolve=>setTimeout(resolve,500));
+ const blur=row=>parseFloat(getComputedStyle(row).filter.match(/blur\(([\d.]+)/)?.[1]||0);
+ if(blur(rows[0]) || !(blur(rows[1]) < blur(rows[2]) && blur(rows[2]) < blur(rows[4]))) throw Error("lyric depth");
+ const before=words.scrollTop;
+ rows[1].click();
+ await wait(()=>rows[1].classList.contains("lit") && words.scrollTop>before,"lyric advance");
+ await wait(()=>!rows[2].style.translate && !blur(rows[1]),"lyric settled");
+ words.dispatchEvent(new WheelEvent("wheel",{bubbles:true,deltaY:90}));
+ await wait(()=>words.classList.contains("browsing") && !blur(rows[5]),"manual reading");
+ rows[2].click();
+ await wait(()=>!words.classList.contains("browsing") && rows[2].classList.contains("lit"),"resume lyrics");
+ window.ipc.postMessage("smoke: OK playback, HyperGlass, media keys, lyric depth, transition, browsing and seek");
  }catch(e){window.ipc.postMessage("smoke: FAIL "+e.message)}
 });

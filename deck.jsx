@@ -134,27 +134,34 @@ function subscribeLyrics(cb) {
 function Lyrics({ lines, synced }) {
   const ref = useRef(),
     raf = useRef(),
+    trailing = useRef([]),
     manual = useRef(),
     initial = useRef(true);
   const i = useSyncExternalStore(subscribeLyrics, () =>
     synced ? active(lines, now().time) : -1,
   );
-  function stop() {
+  function stopMotion() {
     cancelAnimationFrame(raf.current);
+    for (const { row } of trailing.current) row.style.removeProperty("translate");
+    trailing.current = [];
+  }
+  function stop() {
+    stopMotion();
     clearTimeout(manual.current);
     manual.current = null;
+    ref.current?.classList.remove("browsing");
   }
   function center(index, immediate = false) {
     const el = ref.current,
       node = el?.children[index];
     if (!node) return;
-    cancelAnimationFrame(raf.current);
+    stopMotion();
     const from = el.scrollTop;
     const to = Math.min(
       el.scrollHeight - el.clientHeight,
       Math.max(
         0,
-        node.offsetTop - (el.clientHeight - node.offsetHeight) * 0.44,
+        node.offsetTop - (el.clientHeight - node.offsetHeight) * 0.38,
       ),
     );
     if (
@@ -166,12 +173,33 @@ function Lyrics({ lines, synced }) {
       return;
     }
     const gap = lines[index + 1]?.time - lines[index].time;
-    const ms = Math.min(690, Math.max(240, (gap || 2) * 620));
+    const distance = to - from;
+    const flowing = distance > 0 && distance < el.clientHeight * 0.65;
+    const ms = flowing ? Math.min(690, Math.max(180, (gap || 2) * 810)) : 410;
+    // Let the new line come into focus before the next lines follow it up.
+    // Keep actual scrolling in sync so a wheel gesture can take over mid-flight.
+    if (flowing) {
+      for (let j = index + 1; j < el.children.length; j++) {
+        const row = el.children[j];
+        if (row.offsetTop > to + el.clientHeight + 80) break;
+        trailing.current.push({ row, lag: Math.min(0.13, (j - index) * 0.032) });
+      }
+    }
+    const ease = (u) => {
+      const x = Math.min(1, Math.max(0, u));
+      return 1 - (1 - x) ** 4 * (1 + 4 * x);
+    };
     const start = performance.now();
     function frame(t) {
       const u = Math.min(1, Math.max(0, (t - start) / ms));
-      el.scrollTop = from + (to - from) * (1 - (1 - u) ** 4 * (1 + 4 * u));
+      const progress = flowing ? ease((u - 0.21) / 0.79) : ease(u);
+      el.scrollTop = from + distance * progress;
+      for (const { row, lag } of trailing.current) {
+        const follow = ease((u - 0.21 - lag) / (0.79 - lag));
+        row.style.translate = "0 " + distance * (progress - follow) + "px";
+      }
       if (u < 1) raf.current = requestAnimationFrame(frame);
+      else stopMotion();
     }
     raf.current = requestAnimationFrame(frame);
   }
@@ -179,12 +207,25 @@ function Lyrics({ lines, synced }) {
     if (!manual.current) center(i, initial.current);
     initial.current = false;
   }, [i]);
-  useEffect(() => stop, []);
+  useLayoutEffect(() => {
+    if (!synced) return;
+    const el = ref.current;
+    const resize = new ResizeObserver(() => {
+      if (!manual.current) center(active(lines, now().time), true);
+    });
+    resize.observe(el, { box: "border-box" });
+    return () => {
+      resize.disconnect();
+      stop();
+    };
+  }, [synced, lines]);
   function browse() {
     if (!synced) return;
     stop();
+    ref.current.classList.add("browsing");
     manual.current = setTimeout(() => {
       manual.current = null;
+      ref.current.classList.remove("browsing");
       center(active(lines, now().time));
     }, 3200);
   }
@@ -194,11 +235,16 @@ function Lyrics({ lines, synced }) {
       className={"words " + (synced ? "" : "plain")}
       onWheel={browse}
       onTouchMove={browse}
+      onKeyDown={(e) => {
+        if (["PageUp", "PageDown", "Home", "End", "ArrowUp", "ArrowDown", "Tab"].includes(e.key)) browse();
+      }}
     >
       {lines.map((l, j) => (
         <button
           key={j}
           className={j === i ? "lit" : ""}
+          data-depth={synced ? Math.min(5, Math.abs(j - i)) : undefined}
+          aria-current={j === i ? "true" : undefined}
           disabled={!synced}
           onClick={() => {
             stop();

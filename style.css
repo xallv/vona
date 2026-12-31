@@ -994,6 +994,17 @@ input[type="range"]:focus-visible::-webkit-slider-thumb {
   );
   animation: in 0.55s var(--ease);
 }
+.words:not(.plain,.pending) {
+  overflow-anchor: none;
+  padding-block: 0;
+}
+.words:not(.plain,.pending)::before,
+.words:not(.plain,.pending)::after {
+  content: "";
+  display: block;
+  height: 38%;
+}
+.words:not(.plain,.pending)::after { height: 62%; }
 .words button {
   display: block;
   text-align: left;
@@ -1003,19 +1014,51 @@ input[type="range"]:focus-visible::-webkit-slider-thumb {
   line-height: 1.28;
   letter-spacing: -0.025em;
   padding: 16px 5px;
-  opacity: 0.38;
-  transform: scale(0.978);
+  opacity: 0.17;
+  filter: blur(0.14em);
+  transform: scale(0.955);
   transform-origin: left;
   transition:
-    opacity 0.54s ease,
-    transform 0.62s cubic-bezier(0.22, 1, 0.36, 1);
+    opacity 0.38s ease,
+    filter 0.42s ease,
+    transform 0.48s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.words button[data-depth="1"] {
+  opacity: 0.56;
+  filter: blur(0.018em);
+}
+.words button[data-depth="2"] {
+  opacity: 0.4;
+  filter: blur(0.045em);
+}
+.words button[data-depth="3"] {
+  opacity: 0.3;
+  filter: blur(0.078em);
+}
+.words button[data-depth="4"] {
+  opacity: 0.23;
+  filter: blur(0.11em);
+}
+.words.browsing button {
+  filter: none;
+  opacity: 0.7;
+  transition-duration: 0.18s;
 }
 .words button.lit,
-.words button:hover,
+.words.browsing button:hover,
+.words button:focus-visible,
 .words.plain button {
   opacity: 1;
+  filter: none;
   transform: scale(1);
   background: none;
+}
+.words button.lit {
+  transition-duration: 0.19s, 0.22s, 0.36s;
+}
+.words:not(.plain) button:hover {
+  background: none;
+  color: white;
 }
 .words.pending {
   pointer-events: none;
