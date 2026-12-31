@@ -460,9 +460,15 @@ export function useDiscord(id, status) {
     if (!id) return;
     let last = "",
       seq = 0,
+      failures = 0,
       alive = true,
       timeout,
       debounce;
+    function retry(message) {
+      const seconds = Math.min(12, 3 * 2 ** Math.min(failures++, 2));
+      status(message + ". Повтор через " + seconds + " с.");
+      timeout = setTimeout(send, seconds * 1000);
+    }
     async function send() {
       clearTimeout(timeout);
       const n = ++seq,
@@ -483,6 +489,7 @@ export function useDiscord(id, status) {
             posting
               ? {
                   id,
+                  label: localStorage.discordLabel === "vona" ? "vona" : "music",
                   title: t.title,
                   artist: t.artist,
                   position: s.time,
@@ -490,16 +497,17 @@ export function useDiscord(id, status) {
                   cover: t.cover,
                 }
               : { id },
-            AbortSignal.timeout(22000),
+            AbortSignal.timeout(35000),
           )
         ).json();
         if (!alive || seq !== n || !posting) return;
-        status(r.error || r.status);
-        timeout = setTimeout(send, r.error ? 12000 : 60000);
+        if (r.error) return retry(r.error);
+        failures = 0;
+        status(r.status);
+        timeout = setTimeout(send, 60000);
       } catch {
         if (alive && seq === n && posting) {
-          status("Нет связи с приложением. Повтор через 12 секунд.");
-          timeout = setTimeout(send, 12000);
+          retry("Нет связи с приложением");
         }
       }
     }
@@ -512,15 +520,23 @@ export function useDiscord(id, status) {
       clearTimeout(timeout);
       timeout = undefined;
       clearTimeout(debounce);
-      debounce = setTimeout(send, force ? 350 : key ? 90 : 450);
+      debounce = setTimeout(send, force ? 350 : key ? 220 : s.loading ? 1400 : 450);
     }
     const tick = () => update(),
       refresh = () => update(true);
+    const reconnect = () => {
+      if (now().playing) {
+        failures = 0;
+        refresh();
+      }
+    };
     const disconnect = () => navigator.sendBeacon("/presence", "{}");
     events.addEventListener("tick", tick);
     events.addEventListener("seek", refresh);
     events.addEventListener("retry-discord", refresh);
     window.addEventListener("pagehide", disconnect);
+    window.addEventListener("discord-disconnected", reconnect);
+    window.addEventListener("online", reconnect);
     if (now().playing) update();
     else status("Включено. Статус появится при воспроизведении.");
     return () => {
@@ -531,6 +547,8 @@ export function useDiscord(id, status) {
       events.removeEventListener("seek", refresh);
       events.removeEventListener("retry-discord", refresh);
       window.removeEventListener("pagehide", disconnect);
+      window.removeEventListener("discord-disconnected", reconnect);
+      window.removeEventListener("online", reconnect);
       disconnect();
     };
   }, [id]);

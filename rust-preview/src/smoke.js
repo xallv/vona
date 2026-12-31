@@ -5,6 +5,15 @@ if(location.origin==="http://127.0.0.1:38769")window.addEventListener("DOMConten
  throw Error(label+" "+(get('[role=alert],.chooseVersion,.toast')?.innerText||""))
  };
  try{
+ // Exercise the real UI and retry timers without publishing the smoke track.
+ const originalFetch=window.fetch, requests=[];
+ window.fetch=async (url,options)=>{
+   if(url!=="/presence")return originalFetch(url,options);
+   const data=JSON.parse(options.body);
+   requests.push(data);
+   if(requests.length===1)return Response.json({error:"Нет связи"});
+   return Response.json({status:data.label==="music"?"Слушает музыку":"Слушает Vona"});
+ };
  localStorage.discordEnabled="off";
  localStorage.vonaGlass="on";
  localStorage.background="cover";
@@ -59,11 +68,23 @@ if(location.origin==="http://127.0.0.1:38769")window.addEventListener("DOMConten
  await wait(()=>!get("footer").style.getPropertyValue("--lens"),"glass off");
  get('[data-mode="all"]').click();
  await wait(()=>get("html.liquid nav")?.style.getPropertyValue("--lens"),"glass on");
+ get(".discordRow").click();
+ await wait(()=>get(".rpcLabel"),"Discord controls");
+ get("dialog .actions .primary").click();
+ await wait(()=>get('dialog [role="status"]').textContent.includes("Повтор"),"Discord error");
+ await wait(()=>get('dialog [role="status"]').textContent==="Слушает музыку","Discord retry");
+ get(".rpcLabel button:last-child").click();
+ await wait(()=>requests.at(-1)?.label==="vona" && localStorage.discordLabel==="vona","Discord label");
+ const count=requests.length;
+ window.dispatchEvent(new Event("discord-disconnected"));
+ await wait(()=>requests.length>count && requests.at(-1)?.label==="vona","Discord reconnect");
  get("dialog .close").click();
  window.ipc.postMessage("test-pause");
  await wait(()=>get('.toggle[aria-label="Играть"]'),"media pause");
+ await wait(()=>requests.at(-1)?.id && !requests.at(-1).title,"Discord pause");
  window.ipc.postMessage("test-pause");
  await wait(()=>get('.toggle[aria-label="Пауза"]'),"media resume");
+ await wait(()=>requests.at(-1)?.title,"Discord resume");
  get(".identity").click();
  await wait(()=>get(".focus .bigArt img")?.naturalWidth,"expanded player artwork");
  await checkCover(".ambient");
@@ -88,6 +109,6 @@ if(location.origin==="http://127.0.0.1:38769")window.addEventListener("DOMConten
  await wait(()=>words.classList.contains("browsing") && !blur(rows[5]),"manual reading");
  rows[2].click();
  await wait(()=>!words.classList.contains("browsing") && rows[2].classList.contains("lit"),"resume lyrics");
- window.ipc.postMessage("smoke: OK playback, animated covers, HyperGlass, media keys, lyric depth, transition, alignment, browsing and seek");
+ window.ipc.postMessage("smoke: OK Discord label, retries, reconnect, pause/resume, playback, animated covers, HyperGlass, media keys and lyrics");
  }catch(e){window.ipc.postMessage("smoke: FAIL "+e.message)}
 });

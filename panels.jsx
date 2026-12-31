@@ -246,6 +246,7 @@ export function Import({ finish, first = false, initial = "" }) {
   );
 }
 export function Settings({ rpc, change, status, retry }) {
+  const [label, setLabel] = useState(localStorage.discordLabel === "vona" ? "vona" : "music");
   return (
     <>
       <h2>Discord Rich Presence</h2>
@@ -253,6 +254,19 @@ export function Settings({ rpc, change, status, retry }) {
         Во время воспроизведения Discord показывает название, исполнителя,
         обложку и время трека. На паузе статус скрывается.
       </p>
+      <div className="audioChoice rpcLabel" role="group" aria-label="Подпись в Discord">
+        {["music", "vona"].map((key) => (
+          <button key={key} type="button" aria-pressed={label === key}
+            onClick={() => {
+              if (key === label) return;
+              localStorage.discordLabel = key;
+              setLabel(key);
+              if (rpc) retry();
+            }}>
+            {key === "music" ? "Слушает музыку" : "Слушает Vona"}
+          </button>
+        ))}
+      </div>
       <div className="actions">
         <span role="status">{status}</span>
         <button className="primary" onClick={() => change(!rpc)}>

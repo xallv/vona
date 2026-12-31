@@ -69,6 +69,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let profile = profile.join(format!("smoke-{}", std::process::id()));
     let mut ctx = WebContext::new(Some(profile));
     server::start(server);
+    let rpc = proxy.clone();
+    discord::monitor(move || {
+        let _ = rpc.send_event("discord-disconnected".into());
+    });
     let builder = WebViewBuilder::new_with_web_context(&mut ctx);
     #[cfg(feature = "smoke")]
     let builder = builder
@@ -127,6 +131,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 ..
             } => *control = ControlFlow::Exit,
             Event::UserEvent(s) => match s.as_str() {
+                "discord-disconnected" => {
+                    let _ = web
+                        .evaluate_script("window.dispatchEvent(new Event('discord-disconnected'))");
+                }
                 #[cfg(feature = "smoke")]
                 "test-pause" => unsafe {
                     use windows::Win32::{

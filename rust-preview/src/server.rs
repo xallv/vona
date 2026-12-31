@@ -113,6 +113,7 @@ fn handle(mut req: Request) -> io::Result<()> {
     let result = match req.url() {
         "/alive" => json!({}),
         "/migrate" => json!({"songs":[],"lists":[]}),
+        "/presence" if cfg!(feature = "smoke") => json!({"status":"Тестовый профиль"}),
         "/presence" => discord::update(&data),
         "/lyrics" | "/search" => {
             music::lookup(req.url(), &data).unwrap_or_else(|e| json!({"error":e}))
