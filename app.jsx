@@ -36,7 +36,7 @@ import {
 import { load, save, merge } from "./storage.js";
 import { Art, B, Dialog, Edit, Settings, Import, Source } from "./panels.jsx";
 import { Dock, Focus, clock, useDiscord } from "./deck.jsx";
-import { play, now, events, toggle } from "./player.js";
+import { play, now, events, toggle, preload } from "./player.js";
 import { shuffle } from "./core.js";
 const subscribe = (fn) => {
   events.addEventListener("tick", fn);
@@ -208,7 +208,15 @@ function App({ initial }) {
   const issue = useSyncExternalStore(subscribe, () => now().issue);
   const [dismissed, dismiss] = useState(null);
   const skipped = useRef(0);
-  const autoSkip = issue && localStorage.vonaSkip !== "off" &&
+  const recovering = useRef(false);
+  const running = useSyncExternalStore(subscribe, () => now().playing);
+  const next = queue[index + 1] || (repeat ? queue[0] : null);
+  useEffect(() => {
+    if (running && next && next.url !== t?.url) return preload(byUrl.get(next.url) || next);
+  }, [running, next, t?.url, byUrl]);
+  const blocked = issue && issue !== dismissed && issue.track.url === t?.url &&
+    (issue.offline || skipped.current >= 2 || recovering.current);
+  const autoSkip = issue && !blocked && issue !== dismissed && localStorage.vonaSkip !== "off" &&
     issue.track.url === t?.url && skipped.current < queue.length - 1 &&
     (repeat || index < queue.length - 1);
   useEffect(() => {
@@ -221,8 +229,22 @@ function App({ initial }) {
     }, 2500);
     return () => clearTimeout(timeout);
   }, [autoSkip, issue, queue, index, mixed]);
+  useEffect(() => {
+    if (!blocked || recovering.current || localStorage.vonaSkip === "off") return;
+    function resume() {
+      if (navigator.onLine === false || now().issue !== issue || localStorage.vonaSkip === "off") return;
+      recovering.current = true;
+      play(issue.track);
+    }
+    const timer = setTimeout(resume, 15000);
+    window.addEventListener("online", resume);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener("online", resume);
+    };
+  }, [blocked, issue]);
   const choosing =
-    !autoSkip && issue && issue !== dismissed && t?.url === issue.track.url && !modal;
+    !blocked && !autoSkip && issue && issue !== dismissed && t?.url === issue.track.url && !modal;
   const timer = useRef();
   function toast(msg) {
     clearTimeout(timer.current);
@@ -245,7 +267,10 @@ function App({ initial }) {
   }
   function start(a, i = 0, mix = false, skipping = false) {
     if (!a[i]) return;
-    if (!skipping) skipped.current = 0;
+    if (!skipping) {
+      skipped.current = 0;
+      recovering.current = false;
+    }
     U(a);
     I(i);
     Z(mix);
@@ -672,6 +697,21 @@ function App({ initial }) {
       )}
       {t && <Dock ctx={ctx} />}
       {full && t && <Focus ctx={ctx} />}
+      {blocked && !modal && (
+        <Dialog close={() => dismiss(issue)}>
+          <h2>Очередь приостановлена</h2>
+          <p>{issue.offline ? "Нет подключения к сети." : "Не удалось запустить несколько треков подряд."}
+            {" "}{issue.track.title} — {issue.error}.
+          </p>
+          {!recovering.current && localStorage.vonaSkip !== "off" && (
+            <p>{issue.offline ? "Повторю при появлении сети." : "Повторю этот трек через 15 секунд."} Закрытие окна отменит повтор.</p>
+          )}
+          <div className="actions">
+            <button onClick={() => dismiss(issue)}>Остановить</button>
+            <button className="primary" onClick={() => start(queue, index, mixed)}>Повторить сейчас</button>
+          </div>
+        </Dialog>
+      )}
       {choosing && (
         <Dialog close={() => dismiss(issue)}>
           <ChooseVersion

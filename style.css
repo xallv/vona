@@ -1105,6 +1105,7 @@ input[type="range"]:focus-visible::-webkit-slider-thumb {
   color: var(--ink);
   font-size: clamp(20px, 2.2vw, 34px);
 }
+#soundcloud,
 #widget {
   position: fixed;
   visibility: hidden;

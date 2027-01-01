@@ -74,6 +74,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         let _ = rpc.send_event("discord-disconnected".into());
     });
     let builder = WebViewBuilder::new_with_web_context(&mut ctx);
+    #[cfg(not(feature = "smoke"))]
+    let builder = builder.with_additional_browser_args("--autoplay-policy=no-user-gesture-required");
     #[cfg(feature = "smoke")]
     let builder = builder
         .with_additional_browser_args("--mute-audio --autoplay-policy=no-user-gesture-required")

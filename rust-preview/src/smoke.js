@@ -1,8 +1,19 @@
 if(location.origin==="http://127.0.0.1:38769")window.addEventListener("DOMContentLoaded",async()=>{
  const get=s=>document.querySelector(s);
- const wait=async (test,label)=>{
- for(let i=0;i<140;i++){if(test())return;await new Promise(r=>setTimeout(r,200))}
- throw Error(label+" "+(get('[role=alert],.chooseVersion,.toast')?.innerText||""))
+ const scEvents=[];
+ window.addEventListener("message",e=>{
+   if(e.origin!=="https://w.soundcloud.com")return;
+   try {
+     const {method,value}=JSON.parse(e.data);
+     if(method==="getDuration" || method==="isPaused")scEvents.push(String(value));
+     if(method==="getCurrentSound")scEvents.push(String(value?.policy));
+     if(method && method!==scEvents.at(-1) && scEvents.length<32)scEvents.push(method);
+   }catch{}
+ });
+ const wait=async (test,label,limit=140)=>{
+ for(let i=0;i<limit;i++){if(test())return;await new Promise(r=>setTimeout(r,200))}
+ const log=JSON.parse(localStorage.vonaFailures||"[]").slice(0,4).map(r=>[r.stage,r.error,r.position,r.buffered]);
+ throw Error(label+" "+(get('[role=alert],.chooseVersion,.toast')?.innerText||"")+" "+JSON.stringify(log)+" frames="+document.querySelectorAll("#soundcloud iframe").length+" time="+get(".scrub span")?.textContent+" events="+scEvents.join(","))
  };
  try{
  // Exercise the real UI and retry timers without publishing the smoke track.
@@ -25,14 +36,18 @@ if(location.origin==="http://127.0.0.1:38769")window.addEventListener("DOMConten
  await wait(()=>get(".submit:not(:disabled)"),"form");
  get(".submit").click();
  await wait(()=>get(".track"),"import");
- // Insert an unavailable recording in this disposable profile to exercise automatic skip.
+ // Three unavailable recordings, then two playable queue entries.
  await new Promise((resolve,reject)=>{
    const open=indexedDB.open("vona");
    open.onerror=()=>reject(open.error);
    open.onsuccess=()=>{
      const tx=open.result.transaction("library","readwrite");
      const store=tx.objectStore("library"), read=store.get("songs");
-     read.onsuccess=()=>store.put([{...read.result[0],url:"test-missing",alternate:{source:"YouTube Music",id:"invalid"}},...read.result],"songs");
+     read.onsuccess=()=>{
+       const song=read.result[0];
+       const bad=[1,2,3].map(i=>({...song,duration:0,url:"missing-"+i,alternate:{source:"YouTube Music",id:"invalid"}}));
+       store.put([...bad,song,{...song,url:"test-preload",alternate:song}],"songs");
+     };
      tx.oncomplete=resolve;
      tx.onabort=()=>reject(tx.error);
    };
@@ -41,8 +56,25 @@ if(location.origin==="http://127.0.0.1:38769")window.addEventListener("DOMConten
  }
  await wait(()=>get(".track"),"persist");
  get(".track").click();
- await wait(()=>JSON.parse(localStorage.vonaFailures||"[]").length===1 && get(".track + .track.chosen"),"history and auto skip");
+ const failures=()=>JSON.parse(localStorage.vonaFailures||"[]").length;
+ await wait(()=>failures()===3 && get("dialog h2")?.textContent==="Очередь приостановлена","consecutive failure guard");
+ window.dispatchEvent(new Event("online"));
+ await wait(()=>failures()===4 && get("dialog .close"),"queue recovery");
+ window.dispatchEvent(new Event("online"));
+ await new Promise(resolve=>setTimeout(resolve,300));
+ if(failures()!==4 || !get(".track:nth-child(3).chosen"))throw Error("recovery loop");
+ get("dialog .close").click();
+ document.querySelectorAll(".track")[3].click();
  await wait(()=>get(".scrub span")?.textContent.match(/0:0[1-9]/),"playback");
+ await wait(()=>document.querySelectorAll("#soundcloud iframe").length===2,"preload");
+ const widgets=[...document.querySelectorAll("#soundcloud iframe")];
+ document.querySelectorAll(".track")[4].click();
+ await wait(()=>get(".track:nth-child(5).chosen") && get(".scrub span")?.textContent.match(/0:0[1-9]/),"prepared playback");
+ await wait(()=>get(".track:nth-child(5).chosen") && get(".scrub span")?.textContent.match(/0:3[2-9]/),"past 30 seconds",210);
+ if(!widgets.every(el=>el.isConnected))throw Error("widget discarded during handoff");
+ document.querySelectorAll(".track")[3].click();
+ await wait(()=>get(".track:nth-child(4).chosen") && get(".scrub span")?.textContent.match(/0:0[1-9]/),"reuse");
+ if(!widgets.every(el=>el.isConnected))throw Error("widget discarded during reuse");
  const reduced=matchMedia("(prefers-reduced-motion: reduce)").matches;
  async function checkCover(selector) {
    await wait(()=>document.querySelectorAll(selector+" .coverField canvas").length===3,"cover layers "+selector);
@@ -109,6 +141,6 @@ if(location.origin==="http://127.0.0.1:38769")window.addEventListener("DOMConten
  await wait(()=>words.classList.contains("browsing") && !blur(rows[5]),"manual reading");
  rows[2].click();
  await wait(()=>!words.classList.contains("browsing") && rows[2].classList.contains("lit"),"resume lyrics");
- window.ipc.postMessage("smoke: OK Discord label, retries, reconnect, pause/resume, playback, animated covers, HyperGlass, media keys and lyrics");
+ window.ipc.postMessage("smoke: OK queue recovery, preloading, playback past 30s, widget reuse, Discord, pause/resume, animated covers, HyperGlass, media keys and lyrics");
  }catch(e){window.ipc.postMessage("smoke: FAIL "+e.message)}
 });

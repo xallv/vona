@@ -20,6 +20,8 @@ fn soundcloud_metadata() {
     assert_eq!(t["title"], "Song - part 2");
     assert_eq!(t["duration"], 179);
     assert_eq!(t["cover"], "https://example.org/1-t500x500.jpg");
+    assert_eq!(song(&json!({"policy":"SNIP"}))["preview"], true);
+    assert!(t.get("preview").is_none());
 }
 #[test]
 fn yandex_page() {

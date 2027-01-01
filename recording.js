@@ -8,7 +8,7 @@ const clean = (value) =>
     .replace(/[^\p{L}\p{N}]+/gu, " ")
     .trim();
 const parts = (artist) =>
-  artist
+  String(artist || "")
     .split(/\s*(?:,|&|;|\bfeat\.?\s|\bft\.?\s)\s*/i)
     .map(clean)
     .filter(Boolean);
@@ -52,6 +52,7 @@ export function match(track, candidates) {
   return best;
 }
 const matches = new Map();
+const pending = new Map();
 export const preferred = () =>
   localStorage.audioPreference === "YouTube Music"
     ? "YouTube Music"
@@ -65,19 +66,51 @@ export async function findRecording(track, source = preferred()) {
     track.duration,
   ]);
   if (matches.has(key)) return { recording: matches.get(key) };
-  const rows = await versions(track, source);
-  const recording = match(track, rows);
-  if (recording) matches.set(key, recording);
-  return { recording, rows };
+  if (!pending.has(key)) {
+    pending.set(
+      key,
+      versions(track, source)
+        .then((rows) => {
+          const recording = match(track, rows);
+          if (recording) matches.set(key, recording);
+          return { recording, rows };
+        })
+        .finally(() => pending.delete(key)),
+    );
+  }
+  return pending.get(key);
 }
-export async function versions(track, source, query) {
+export async function versions(
+  track,
+  source,
+  query,
+  signal = AbortSignal.timeout(14000),
+) {
   const artist = track.artist.split(/[,;&]/)[0].trim();
   const response = await post(
     "search",
     { source, query: query || artist + " " + track.title },
-    AbortSignal.timeout(14000),
+    signal,
   );
   const rows = await response.json();
-  if (!Array.isArray(rows)) throw Error("search");
+  if (!Array.isArray(rows)) throw Error(rows.error || "Поиск недоступен");
   return rows;
+}
+
+export function backup(track, rows, tried) {
+  if (!track.duration) return null;
+  return match(
+    track,
+    rows.filter(
+      (item) =>
+        item.duration > 0 &&
+        !item.preview &&
+        !tried.has(item.url) &&
+        (parts(item.artist)[0] === parts(track.artist)[0] ||
+          clean(item.title.split(/\s+[—–-]\s+/)[0]) ===
+            parts(track.artist)[0]) &&
+        (!item.id || !tried.has(item.id)) &&
+        (item.source !== "YouTube Music" || /^[\w-]{11}$/.test(item.id)),
+    ),
+  );
 }

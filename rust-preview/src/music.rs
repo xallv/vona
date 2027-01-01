@@ -68,7 +68,11 @@ pub(super) fn song(t: &V) -> V {
     let art = t["artwork_url"]
         .as_str()
         .unwrap_or_else(|| text(&t["user"]["avatar_url"]));
-    json!({"title":title,"artist":artist,"url":t["permalink_url"],"source":"SoundCloud","album":t["publisher_metadata"]["album_title"],"duration":(t["duration"].as_u64().unwrap_or(0)+500)/1000,"cover":art.replace("-large.","-t500x500.")})
+    let mut track = json!({"title":title,"artist":artist,"url":t["permalink_url"],"source":"SoundCloud","album":t["publisher_metadata"]["album_title"],"duration":(t["duration"].as_u64().unwrap_or(0)+500)/1000,"cover":art.replace("-large.","-t500x500.")});
+    if t["policy"] == "SNIP" {
+        track["preview"] = json!(true);
+    }
+    track
 }
 fn sc_api(path: &str, client: &str) -> R<V> {
     let mut url = Url::parse(path).map_err(|_| "Неверный адрес")?;

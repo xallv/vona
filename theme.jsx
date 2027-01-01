@@ -70,6 +70,7 @@ function GlassSettings() {
 
 function PlaybackSettings() {
   const [skip, setSkip] = useState(localStorage.vonaSkip !== "off");
+  const [fallback, setFallback] = useState(localStorage.vonaFallback !== "off");
   const [rows, setRows] = useState(historyRows);
   useEffect(() => {
     const refresh = () => setRows(historyRows());
@@ -81,12 +82,18 @@ function PlaybackSettings() {
       localStorage.vonaSkip = skip ? "off" : "on";
       setSkip(!skip);
     }}>Пропускать недоступные треки<i /></button>
+    <button className="glassSwitch" role="switch" aria-checked={fallback} onClick={() => {
+      localStorage.vonaFallback = fallback ? "off" : "on";
+      setFallback(!fallback);
+    }}>Искать полную версию при сбое<i /></button>
+    <small>Поиск по исполнителю, названию и длительности в SoundCloud и YouTube Music. Выбранная вручную запись сохраняется.</small>
     <details className="failures">
       <summary>Журнал воспроизведения · {rows.length}</summary>
       <small>Здесь хранятся последние 40 ошибок на этом устройстве.</small>
       {rows.map((r) => <p key={r.date}>
         {r.artist} — {r.title}
         <small>{new Date(r.date).toLocaleString("ru-RU")} · {r.source} · {r.position} из {r.duration || "?"} с</small>
+        {r.stage && <small>{r.attempt} · {r.stage} · время попытки {r.seconds} с{r.buffered > 0 ? " · загружено " + r.buffered + "%" : ""}</small>}
         {r.error}
       </p>)}
       {!!rows.length && <button className="link" onClick={() => {
